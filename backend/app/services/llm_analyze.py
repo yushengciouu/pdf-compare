@@ -1852,8 +1852,8 @@ def build_analyze_report(
                 if any(kw in page.get("summary", "") for kw in ["頁碼", "遞移", "順延", "偏移"]):
                     page["summary"] = "純頁面排版與頁碼順延，無實質文字修改"
             else:
-                # 重新根據過濾後的實質變更產生 summary
-                page["summary"] = "；".join(c.get("description", "").strip() for c in filtered_changes if c.get("description"))
+                # 已有具體變更條目，清空 summary 避免與 changes 項目重複
+                page["summary"] = ""
 
         # 暫不隱藏，所有 type/category（包含 reorder、version）均完整傳給前端渲染
         # 建立 slot → changes 對照表，傳給 _persist_renders 做文字搜尋

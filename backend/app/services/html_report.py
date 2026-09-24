@@ -95,7 +95,8 @@ def generate_html_report(
         elif bp is None and ap is not None:
             page_info = f"新版 p.{ap}（新增加）"
 
-        page_summary = html.escape(p.get("summary", "").strip() or "無重大變更說明")
+        raw_summary = p.get("summary", "").strip()
+        page_summary = html.escape(raw_summary)
         changes = p.get("changes", [])
 
         changes_html_list = []
@@ -116,11 +117,13 @@ def generate_html_report(
                 f'</li>'
             )
 
-        changes_content = (
-            f'<ul class="changes-list">{"".join(changes_html_list)}</ul>'
-            if changes_html_list
-            else '<div class="no-changes-text">無具體條目變更</div>'
-        )
+        if changes_html_list:
+            summary_html = ""
+            changes_content = f'<ul class="changes-list">{"".join(changes_html_list)}</ul>'
+        else:
+            summary_text = page_summary or "無具體條目變更"
+            summary_html = f'<div class="page-summary">{summary_text}</div>'
+            changes_content = ""
 
         image_diff = p.get("image_diff", 0.0)
         text_diff = p.get("text_diff", 0.0)
@@ -140,7 +143,7 @@ def generate_html_report(
                   <button type="button" class="jump-preview-btn" onclick="jumpToSlot({slot})">↓ 跳至預覽</button>
                 </div>
               </div>
-              <div class="page-summary">{page_summary}</div>
+              {summary_html}
               {changes_content}
             </div>
             '''
