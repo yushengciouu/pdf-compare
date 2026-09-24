@@ -89,7 +89,7 @@
       }
       .top-grid {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 220px;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 260px;
         gap: 14px;
         margin-top: 24px;
       }
@@ -558,6 +558,104 @@
         transform: translateY(-4px);
         background: #06509b; /* 稍微深一點的藍色色調 */
       }
+
+      /* 純文字極速比對相關樣式 */
+      .btn-text-analyze {
+        background: #0284c7 !important;
+        box-shadow: 0 8px 16px rgba(2, 132, 199, 0.2) !important;
+      }
+      .btn-text-analyze:hover:not(:disabled) {
+        background: #0369a1 !important;
+        box-shadow: 0 10px 20px rgba(2, 132, 199, 0.28) !important;
+      }
+      .text-stat-card {
+        background: #fff;
+        border: 1px solid #ded9d0;
+        border-radius: 6px;
+        padding: 12px;
+        text-align: center;
+      }
+      .text-stat-val {
+        font-size: 22px;
+        font-weight: 700;
+        margin-bottom: 2px;
+      }
+      .text-stat-lbl {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .text-diff-card {
+        background: #fff;
+        border: 1px solid #ded9d0;
+        border-radius: 6px;
+        padding: 16px;
+        margin-bottom: 12px;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.02);
+      }
+      .text-diff-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 10px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid #f1f5f9;
+        font-size: 13px;
+        flex-wrap: wrap;
+      }
+      .text-tag {
+        font-size: 11px;
+        font-weight: 700;
+        padding: 2px 7px;
+        border-radius: 4px;
+      }
+      .text-tag-modified { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
+      .text-tag-added { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
+      .text-tag-removed { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
+      .text-page-meta {
+        font-size: 12px;
+        color: var(--muted);
+        font-weight: 600;
+      }
+      .text-sec-badge {
+        background: #f1f5f9;
+        color: #475569;
+        font-size: 11px;
+        padding: 2px 6px;
+        border-radius: 4px;
+      }
+      .text-diff-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      .text-diff-pane {
+        padding: 10px 12px;
+        border-radius: 5px;
+        font-size: 13px;
+        line-height: 1.6;
+      }
+      .text-diff-before {
+        background: #fff5f5;
+        border: 1px solid #fed7d7;
+        color: #9b2c2c;
+      }
+      .text-diff-after {
+        background: #f0fff4;
+        border: 1px solid #c6f6d5;
+        color: #22543d;
+      }
+      .text-diff-label {
+        font-size: 10px;
+        font-weight: 800;
+        text-transform: uppercase;
+        margin-bottom: 4px;
+        opacity: 0.7;
+      }
+      @media (max-width: 700px) {
+        .text-diff-grid {
+          grid-template-columns: 1fr;
+        }
+      }
     </style>
   </head>
   <body>
@@ -582,7 +680,10 @@
           </div>
           <div class="action-col">
             <label>&nbsp;</label>
-            <button id="analyzeBtn" type="button" class="btn-analyze">LLM 分析</button>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <button id="analyzeBtn" type="button" class="btn-analyze" title="使用視覺多模態模型進行逐頁圖文對照分析">🖼️ 圖文多模態分析</button>
+              <button id="textAnalyzeBtn" type="button" class="btn-text-analyze" title="抽取純文字進行連續段落比對與 AI 總結，極速完成">⚡ 純文字極速比對</button>
+            </div>
           </div>
         </div>
 
@@ -617,6 +718,36 @@
             </div>
           </div>
         </div>
+
+        <!-- 純文字極速比對區塊 -->
+        <div id="textAnalyzeSection" style="margin-top: 18px; display: none;">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid #e4dfd7;">
+            <div style="font-size:17px;font-weight:700;color:var(--accent-dark);">⚡ 純文字比對與 AI 總結報告</div>
+            <button id="downloadTextReportBtn" type="button" style="background:#0284c7;min-width:0;width:auto;padding:6px 14px;font-size:13px;display:none;" onclick="downloadTextHtmlReport()">📥 下載純文字 HTML 報告</button>
+          </div>
+
+          <div id="textAnalyzeStatus" class="empty-note">
+            <div id="textSpinnerRow" style="display:none" class="analyze-running">
+              <div class="spinner"></div>
+              <span id="textTimerText">純文字分析中，請稍候...</span>
+              <span class="analyze-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            </div>
+            <span id="textStatusText"></span>
+          </div>
+
+          <!-- 統計指標 -->
+          <div id="textStatsGrid" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));gap:10px;margin-bottom:16px;"></div>
+
+          <!-- AI 全文總結卡片 -->
+          <div id="textSummaryCard" style="display:none;background:#f0f9ff;border:1px solid #bae6fd;border-radius:6px;padding:18px 22px;margin-bottom:18px;">
+            <div style="font-size:15px;font-weight:700;color:#0369a1;margin-bottom:8px;">📌 AI 全文修訂總結</div>
+            <div id="textOverallSummary" style="font-size:14px;line-height:1.7;color:#0c4a6e;"></div>
+            <ul id="textKeyTakeaways" style="margin:10px 0 0;padding-left:20px;font-size:13px;color:#075985;line-height:1.6;"></ul>
+          </div>
+
+          <!-- 詳細段落對照列表 -->
+          <div id="textDiffList"></div>
+        </div>
       </section>
 
       <!-- 跳至最上方按鈕 -->
@@ -647,6 +778,18 @@
       const analyzeBrowserBeforePane = document.getElementById("analyzeBrowserBefore");
       const analyzeBrowserAfterPane = document.getElementById("analyzeBrowserAfter");
       const downloadReportBtnEl = document.getElementById("downloadReportBtn");
+
+      const textAnalyzeBtn = document.getElementById("textAnalyzeBtn");
+      const textAnalyzeSectionEl = document.getElementById("textAnalyzeSection");
+      const textSpinnerRowEl = document.getElementById("textSpinnerRow");
+      const textTimerTextEl = document.getElementById("textTimerText");
+      const textStatusTextEl = document.getElementById("textStatusText");
+      const downloadTextReportBtnEl = document.getElementById("downloadTextReportBtn");
+      const textStatsGridEl = document.getElementById("textStatsGrid");
+      const textSummaryCardEl = document.getElementById("textSummaryCard");
+      const textOverallSummaryEl = document.getElementById("textOverallSummary");
+      const textKeyTakeawaysEl = document.getElementById("textKeyTakeaways");
+      const textDiffListEl = document.getElementById("textDiffList");
 
       let currentReportHtml = null;
       let currentReportFilename = null;
@@ -889,6 +1032,8 @@
         }
 
         analyzeBtn.disabled = true;
+        if (textAnalyzeBtn) textAnalyzeBtn.disabled = true;
+        if (textAnalyzeSectionEl) textAnalyzeSectionEl.style.display = "none";
         if (downloadReportBtnEl) downloadReportBtnEl.style.display = "none";
         currentReportHtml = null;
         currentReportFilename = null;
@@ -1029,6 +1174,7 @@
           stopAnalyzeTimer(`LLM 分析失敗：${err.message || err}`, true);
         } finally {
           analyzeBtn.disabled = false;
+          if (textAnalyzeBtn) textAnalyzeBtn.disabled = false;
         }
       }
 
@@ -1104,6 +1250,208 @@
       updateFileState(beforeInput, beforeMeta);
       updateFileState(afterInput, afterMeta);
       analyzeBtn.addEventListener("click", runAnalyze);
+      if (textAnalyzeBtn) textAnalyzeBtn.addEventListener("click", runTextAnalyze);
+
+      function escapeHtml(str) {
+        if (!str) return "";
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#039;");
+      }
+
+      let textAnalyzeStartedAt = null;
+      let textAnalyzeTimerInterval = null;
+      let currentTextReportHtml = null;
+      let currentTextReportFilename = null;
+
+      function startTextTimer() {
+        textAnalyzeStartedAt = Date.now();
+        textSpinnerRowEl.style.display = "flex";
+        textStatusTextEl.textContent = "";
+        textTimerTextEl.textContent = "純文字分析中，請稍候... 0 秒";
+        textAnalyzeTimerInterval = setInterval(() => {
+          const elapsed = Math.floor((Date.now() - textAnalyzeStartedAt) / 1000);
+          const m = Math.floor(elapsed / 60);
+          const s = elapsed % 60;
+          const timeStr = m > 0 ? `${m} 分 ${s} 秒` : `${s} 秒`;
+          textTimerTextEl.textContent = `純文字分析中，請稍候... ${timeStr}`;
+        }, 1000);
+      }
+
+      function stopTextTimer(resultText, isError = false) {
+        if (textAnalyzeTimerInterval) {
+          clearInterval(textAnalyzeTimerInterval);
+          textAnalyzeTimerInterval = null;
+        }
+        textSpinnerRowEl.style.display = "none";
+        const elapsedMs = textAnalyzeStartedAt ? Date.now() - textAnalyzeStartedAt : 0;
+        const elapsedSeconds = Math.floor(elapsedMs / 1000);
+        const elapsedMinutes = Math.floor(elapsedSeconds / 60);
+        const remainingSeconds = elapsedSeconds % 60;
+        const elapsedText = elapsedMinutes > 0
+          ? `${elapsedMinutes} 分 ${remainingSeconds} 秒`
+          : `${remainingSeconds} 秒`;
+        textStatusTextEl.textContent = `${resultText}（耗時：${elapsedText}）`;
+        textAnalyzeStartedAt = null;
+        textStatusTextEl.className = isError ? "err" : "";
+      }
+
+      function downloadTextHtmlReport() {
+        if (!currentTextReportHtml) return;
+        const blob = new Blob([currentTextReportHtml], { type: "text/html;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = currentTextReportFilename || "pdf_text_compare_report.html";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      async function runTextAnalyze() {
+        const before = beforeInput.files?.[0];
+        const after = afterInput.files?.[0];
+        if (!before || !after || textAnalyzeBtn.disabled) {
+          setStatus("請先選擇兩份未超過 50 MB 的 PDF", true);
+          return;
+        }
+
+        analyzeBtn.disabled = true;
+        textAnalyzeBtn.disabled = true;
+        if (downloadTextReportBtnEl) downloadTextReportBtnEl.style.display = "none";
+        currentTextReportHtml = null;
+        currentTextReportFilename = null;
+
+        // 切換顯示區塊
+        analyzeSectionEl.style.display = "none";
+        analyzeBrowserEl.style.display = "none";
+        textAnalyzeSectionEl.style.display = "block";
+        textStatsGridEl.innerHTML = "";
+        textSummaryCardEl.style.display = "none";
+        textOverallSummaryEl.textContent = "";
+        textKeyTakeawaysEl.innerHTML = "";
+        textDiffListEl.innerHTML = "";
+        startTextTimer();
+
+        try {
+          const form = new FormData();
+          form.append("before", before);
+          form.append("after", after);
+
+          const res = await fetch("/api/compare/text-analyze", {
+            method: "POST",
+            body: form,
+          });
+
+          if (!res.ok) {
+            let msg = `HTTP ${res.status}`;
+            try {
+              const errData = await res.json();
+              if (errData.detail) msg = errData.detail;
+            } catch (_) {}
+            throw new Error(msg);
+          }
+
+          const data = await res.json();
+          stopTextTimer(`純文字分析完成：檢測到 ${data.changes?.length || 0} 個段落修訂`);
+
+          if (data.report_html) {
+            currentTextReportHtml = data.report_html;
+            currentTextReportFilename = data.report_filename || "pdf_text_compare_report.html";
+            if (downloadTextReportBtnEl) downloadTextReportBtnEl.style.display = "inline-block";
+          }
+
+          // 渲染統計指標
+          textStatsGridEl.innerHTML = `
+            <div class="text-stat-card"><div class="text-stat-val" style="color:#0284c7">${data.changes?.length || 0}</div><div class="text-stat-lbl">總修訂段落</div></div>
+            <div class="text-stat-card"><div class="text-stat-val" style="color:#b45309">${data.total_modified || 0}</div><div class="text-stat-lbl">修改段落</div></div>
+            <div class="text-stat-card"><div class="text-stat-val" style="color:#15803d">${data.total_added || 0}</div><div class="text-stat-lbl">新增段落</div></div>
+            <div class="text-stat-card"><div class="text-stat-val" style="color:#b91c1c">${data.total_removed || 0}</div><div class="text-stat-lbl">刪除段落</div></div>
+            <div class="text-stat-card"><div class="text-stat-val" style="color:#64748b">${data.elapsed_seconds || 0}s</div><div class="text-stat-lbl">比對耗時</div></div>
+          `;
+
+          // 渲染 AI 全文總結
+          if (data.overall_summary) {
+            textSummaryCardEl.style.display = "block";
+            textOverallSummaryEl.textContent = data.overall_summary;
+            if (data.key_takeaways && data.key_takeaways.length) {
+              textKeyTakeawaysEl.innerHTML = data.key_takeaways.map(t => `<li>${escapeHtml(t)}</li>`).join("");
+            } else {
+              textKeyTakeawaysEl.innerHTML = "";
+            }
+          }
+
+          // 渲染各段落差異卡片
+          const changes = data.changes || [];
+          if (!changes.length) {
+            textDiffListEl.innerHTML = '<div class="empty-note">兩份文件文字內容完全一致，未檢測到實質修訂。</div>';
+            return;
+          }
+
+          textDiffListEl.innerHTML = "";
+          changes.forEach(c => {
+            const card = document.createElement("div");
+            card.className = "text-diff-card";
+
+            const tagText = c.type === "modified" ? "修改" : (c.type === "added" ? "新增" : "刪除");
+            const tagClass = `text-tag text-tag-${c.type}`;
+            const bp = c.before_page;
+            const ap = c.after_page;
+            const pageInfo = (bp && ap) ? `舊版 p.${bp} → 新版 p.${ap}` : (bp ? `舊版 p.${bp}（已刪除）` : `新版 p.${ap}（新增加）`);
+            const secBadge = c.section_hint ? `<span class="text-sec-badge">${escapeHtml(c.section_hint)}</span>` : "";
+
+            let gridContent = "";
+            if (c.type === "modified") {
+              gridContent = `
+                <div class="text-diff-grid">
+                  <div class="text-diff-pane text-diff-before">
+                    <div class="text-diff-label">舊版內容</div>
+                    <div>${escapeHtml(c.before_text)}</div>
+                  </div>
+                  <div class="text-diff-pane text-diff-after">
+                    <div class="text-diff-label">新版內容</div>
+                    <div>${escapeHtml(c.after_text)}</div>
+                  </div>
+                </div>
+              `;
+            } else if (c.type === "added") {
+              gridContent = `
+                <div class="text-diff-pane text-diff-after">
+                  <div class="text-diff-label">新增內容</div>
+                  <div>${escapeHtml(c.after_text)}</div>
+                </div>
+              `;
+            } else if (c.type === "removed") {
+              gridContent = `
+                <div class="text-diff-pane text-diff-before">
+                  <div class="text-diff-label">刪除內容</div>
+                  <div>${escapeHtml(c.before_text)}</div>
+                </div>
+              `;
+            }
+
+            card.innerHTML = `
+              <div class="text-diff-head">
+                <span class="${tagClass}">${tagText}</span>
+                <span class="text-page-meta">${pageInfo}</span>
+                ${secBadge}
+                <span style="margin-left:auto;color:#a69d91;font-size:11px;font-family:monospace;"># ${c.id}</span>
+              </div>
+              ${gridContent}
+            `;
+            textDiffListEl.appendChild(card);
+          });
+        } catch (err) {
+          stopTextTimer(`純文字分析失敗：${err.message || err}`, true);
+        } finally {
+          analyzeBtn.disabled = false;
+          textAnalyzeBtn.disabled = false;
+        }
+      }
 
       // 「跳至最上方」按鈕顯示與隱藏及滾動邏輯
       const scrollToTopBtn = document.getElementById("scrollToTopBtn");

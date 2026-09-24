@@ -136,3 +136,34 @@ class AnalyzeResponse(BaseModel):
     all_slots: list[AnalyzeSlotInfo] = Field(default_factory=list)
     report_html: str | None = None
     report_filename: str | None = None
+
+
+# ---------------------------------------------------------------------------
+# 純文字極速比對相關 schemas
+# ---------------------------------------------------------------------------
+
+
+class TextChangeItem(BaseModel):
+    id: int
+    type: Literal["added", "removed", "modified"]
+    before_page: int | None = None
+    after_page: int | None = None
+    section_hint: str = ""
+    before_text: str = ""
+    after_text: str = ""
+    description: str = ""
+
+
+class TextCompareResponse(BaseModel):
+    before_filename: str
+    after_filename: str
+    overall_summary: str = ""
+    key_takeaways: list[str] = Field(default_factory=list)
+    changes: list[TextChangeItem] = Field(default_factory=list)
+    total_added: int = 0
+    total_removed: int = 0
+    total_modified: int = 0
+    elapsed_seconds: float = 0.0
+    report_html: str | None = None
+    report_filename: str | None = None
+
