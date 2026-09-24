@@ -1399,48 +1399,52 @@
 
             const tagText = c.type === "modified" ? "修改" : (c.type === "added" ? "新增" : "刪除");
             const tagClass = `text-tag text-tag-${c.type}`;
-            const bp = c.before_page;
-            const ap = c.after_page;
-            const pageInfo = (bp && ap) ? `舊版 p.${bp} → 新版 p.${ap}` : (bp ? `舊版 p.${bp}（已刪除）` : `新版 p.${ap}（新增加）`);
+            const pageInfo = c.page_hint || ((c.before_page && c.after_page) ? `舊版 p.${c.before_page} → 新版 p.${c.after_page}` : (c.before_page ? `舊版 p.${c.before_page}` : `新版 p.${c.after_page}`));
             const secBadge = c.section_hint ? `<span class="text-sec-badge">${escapeHtml(c.section_hint)}</span>` : "";
+            const descHtml = c.description ? `<div style="font-size:14px;font-weight:600;color:#1e293b;margin-bottom:10px;">${escapeHtml(c.description)}</div>` : "";
 
             let gridContent = "";
-            if (c.type === "modified") {
-              gridContent = `
-                <div class="text-diff-grid">
-                  <div class="text-diff-pane text-diff-before">
-                    <div class="text-diff-label">舊版內容</div>
-                    <div>${escapeHtml(c.before_text)}</div>
+            const bTxt = (c.before_text || "").trim();
+            const aTxt = (c.after_text || "").trim();
+            if (bTxt || aTxt) {
+              if (c.type === "modified") {
+                gridContent = `
+                  <div class="text-diff-grid">
+                    <div class="text-diff-pane text-diff-before">
+                      <div class="text-diff-label">舊版內容</div>
+                      <div>${escapeHtml(bTxt)}</div>
+                    </div>
+                    <div class="text-diff-pane text-diff-after">
+                      <div class="text-diff-label">新版內容</div>
+                      <div>${escapeHtml(aTxt)}</div>
+                    </div>
                   </div>
+                `;
+              } else if (c.type === "added") {
+                gridContent = `
                   <div class="text-diff-pane text-diff-after">
-                    <div class="text-diff-label">新版內容</div>
-                    <div>${escapeHtml(c.after_text)}</div>
+                    <div class="text-diff-label">新增內容</div>
+                    <div>${escapeHtml(aTxt)}</div>
                   </div>
-                </div>
-              `;
-            } else if (c.type === "added") {
-              gridContent = `
-                <div class="text-diff-pane text-diff-after">
-                  <div class="text-diff-label">新增內容</div>
-                  <div>${escapeHtml(c.after_text)}</div>
-                </div>
-              `;
-            } else if (c.type === "removed") {
-              gridContent = `
-                <div class="text-diff-pane text-diff-before">
-                  <div class="text-diff-label">刪除內容</div>
-                  <div>${escapeHtml(c.before_text)}</div>
-                </div>
-              `;
+                `;
+              } else if (c.type === "removed") {
+                gridContent = `
+                  <div class="text-diff-pane text-diff-before">
+                    <div class="text-diff-label">刪除內容</div>
+                    <div>${escapeHtml(bTxt)}</div>
+                  </div>
+                `;
+              }
             }
 
             card.innerHTML = `
               <div class="text-diff-head">
                 <span class="${tagClass}">${tagText}</span>
-                <span class="text-page-meta">${pageInfo}</span>
                 ${secBadge}
+                <span class="text-page-meta">${escapeHtml(pageInfo)}</span>
                 <span style="margin-left:auto;color:#a69d91;font-size:11px;font-family:monospace;"># ${c.id}</span>
               </div>
+              ${descHtml}
               ${gridContent}
             `;
             textDiffListEl.appendChild(card);

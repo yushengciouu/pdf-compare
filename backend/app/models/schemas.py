@@ -144,10 +144,11 @@ class AnalyzeResponse(BaseModel):
 
 
 class TextChangeItem(BaseModel):
-    id: int
+    id: int = 0
     type: Literal["added", "removed", "modified"]
     before_page: int | None = None
     after_page: int | None = None
+    page_hint: str = ""
     section_hint: str = ""
     before_text: str = ""
     after_text: str = ""
