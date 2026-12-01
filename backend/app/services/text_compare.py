@@ -5,6 +5,8 @@ import json
 import logging
 import re
 import time
+from collections import Counter
+from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any
@@ -17,274 +19,435 @@ from app.services.llm_analyze import _call_llm
 logger = logging.getLogger(__name__)
 
 
-def _clean_paragraph(text: str) -> str:
-    """清理文字區塊，去除換行與多餘空白，還原自然句子。"""
+@dataclass
+class LineItem:
+    page: int
+    line_no: int
+    text: str
+    y0: float
+    y1: float
+
+
+@dataclass
+class SectionNode:
+    key: str  # 例如 "5.14.2", "5.15.5", "6", "REFERENCES"
+    title: str  # 例如 "ENG/Qual Form Engineering Produce Control"
+    page: int
+    line_no: int
+    paragraphs: list[str] = field(default_factory=list)
+
+    @property
+    def full_text(self) -> str:
+        return " ".join(self.paragraphs).strip()
+
+
+def _normalize_text(text: str) -> str:
+    """清理多餘空白與全半形字元，將換行接合為連續段落。"""
     if not text:
         return ""
     # 去除單詞斷行連接符號 (如 "specifi-\ncation" -> "specification")
-    cleaned = re.sub(r"(\w+)-\n(\w+)", r"\1\2", text)
-    # 將內部換行替換為單一空格
+    cleaned = re.sub(r"(\w+)-\s*\n\s*(\w+)", r"\1\2", text)
+    # 換行替換為單空格
     cleaned = re.sub(r"[\r\n]+", " ", cleaned)
-    # 將多個空格壓扁為單一空格
+    # 連續空格與全形空格替換為單一空格
     cleaned = re.sub(r"[ \t\u3000]+", " ", cleaned).strip()
     return cleaned
 
 
-def _is_noise_or_page_number(text: str) -> bool:
-    """判斷段落是否為無意義的頁首、頁碼或版權流水標記。"""
-    if not text:
-        return True
-    t = text.strip()
-    if len(t) <= 1:
-        return True
-    # 純數字或頁碼格式 (如 "Page 1 of 50", "p. 12", "第 3 頁")
-    if re.fullmatch(r"(?:page|p\.?|第)?\s*\d+\s*(?:of|/|共|\s)?\s*\d*(?:頁)?", t, flags=re.IGNORECASE):
-        return True
-    # 純版權或保密標籤 (如 "Confidential", "All Rights Reserved")
-    if re.fullmatch(r"(?:confidential|internal use only|all rights reserved|©\s*\d{4}.*)", t, flags=re.IGNORECASE):
-        return True
-    return False
-
-
-def _normalize_for_diff_check(text: str) -> str:
-    """去除所有標點符號與空白，用於檢驗兩段文字是否在語意上完全相同。"""
+def _normalize_for_match(text: str) -> str:
+    """去除所有非英數字與中文字符，僅用於比對實質內容是否相同。"""
     return re.sub(r"[^\w\u4e00-\u9fa5]", "", text).lower()
 
 
-def _is_pure_toc_page_shift(text_a: str, text_b: str) -> bool:
-    """判斷是否為目錄頁碼順延 (例如: 'Chapter 3 ... 25' vs 'Chapter 3 ... 29')。"""
-    # 移除末尾的點點與頁碼
-    base_a = re.sub(r"[\.\s…_-]+\d+\s*$", "", text_a).strip()
-    base_b = re.sub(r"[\.\s…_-]+\d+\s*$", "", text_b).strip()
-    if base_a and base_b and _normalize_for_diff_check(base_a) == _normalize_for_diff_check(base_b):
-        return True
-    return False
-
-
-def extract_document_text_blocks(pdf_path: Path) -> list[dict[str, Any]]:
+def extract_document_lines_with_provenance(pdf_path: Path) -> list[LineItem]:
     """
-    從 PDF 逐頁提取文字區塊，自動過濾頁眉（頂部 8%）與頁腳（底部 8%），保留頁碼、座標與文字內容。
-    回傳: [ {"page": int, "text": str, "bbox": tuple}, ... ]
+    從 PDF 抽取每一行文字，保留所屬 Page 與全域 Line 編號。
+    同時自動統計並排除高頻出現在頁眉（y < 8%）或頁腳（y > 92%）的重複水印與流水號。
     """
-    blocks_result: list[dict[str, Any]] = []
+    raw_lines: list[tuple[int, str, float, float]] = []
+
     with fitz.open(pdf_path) as doc:
         for page_idx, page in enumerate(doc, start=1):
             page_h = page.rect.height
-            header_margin = page_h * 0.08  # 頂部 8% 視為頁眉
-            footer_margin = page_h * 0.92  # 底部 8% 視為頁腳
+            top_threshold = page_h * 0.08
+            bottom_threshold = page_h * 0.92
 
-            raw_blocks = page.get_text("blocks")
-            for b in raw_blocks:
-                # b format: (x0, y0, x1, y1, text, block_no, block_type)
-                if len(b) >= 5 and b[6] == 0:  # 0 represents text block
+            blocks = page.get_text("blocks")
+            for b in blocks:
+                # b: (x0, y0, x1, y1, text, block_no, block_type)
+                if len(b) >= 5 and b[6] == 0:
                     y0, y1 = b[1], b[3]
-                    # 徹底過濾頁眉與頁腳
-                    if y1 <= header_margin or y0 >= footer_margin:
+                    # 徹底過濾頁首與頁尾邊界區域
+                    if y1 <= top_threshold or y0 >= bottom_threshold:
                         continue
 
-                    raw_text = b[4]
-                    cleaned = _clean_paragraph(raw_text)
-                    if cleaned and not _is_noise_or_page_number(cleaned):
-                        blocks_result.append({
-                            "page": page_idx,
-                            "text": cleaned,
-                            "bbox": (round(b[0], 1), round(b[1], 1), round(b[2], 1), round(b[3], 1)),
-                        })
-    return blocks_result
+                    # 逐行拆分
+                    for line in b[4].splitlines():
+                        cleaned_line = _normalize_text(line)
+                        if cleaned_line:
+                            raw_lines.append((page_idx, cleaned_line, y0, y1))
 
+    # 統計全文件重複率高的樣板行（如 "MediaTek Confidential"）
+    line_counts = Counter(item[1] for item in raw_lines)
+    total_pages = max(1, max((item[0] for item in raw_lines), default=1))
+    boilerplate = {
+        txt for txt, cnt in line_counts.items()
+        if cnt / total_pages >= 0.35 and len(txt) > 3
+    }
 
-def _find_section_hint(text: str) -> str:
-    """嘗試從段落開頭偵測章節或標題標籤 (如 1.2, Chapter 3, 第五章)。"""
-    m = re.match(
-        r"^((?:Chapter|Section|Table|Figure|Part|第|Rev\.?\s*No\.?)?\s*\d+(?:[\.\-]\d+)*\b[^\:\.\,\n]{0,35})",
-        text,
-        flags=re.IGNORECASE,
-    )
-    if m:
-        return m.group(1).strip()
-    return ""
-
-
-def compare_text_blocks(
-    before_blocks: list[dict[str, Any]],
-    after_blocks: list[dict[str, Any]],
-) -> list[dict[str, Any]]:
-    """
-    比對兩份文件的段落文字流，並過濾掉純標點/空白與目錄頁碼順延等純排版噪聲。
-    產生初篩的候選變更清單（待由 LLM 深度審核）。
-    """
-    before_texts = [b["text"] for b in before_blocks]
-    after_texts = [b["text"] for b in after_blocks]
-
-    matcher = SequenceMatcher(None, before_texts, after_texts, autojunk=False)
-    opcodes = matcher.get_opcodes()
-
-    raw_candidates: list[dict[str, Any]] = []
-
-    for tag, i1, i2, j1, j2 in opcodes:
-        if tag == "equal":
+    result: list[LineItem] = []
+    running_line = 1
+    for page_idx, line_txt, y0, y1 in raw_lines:
+        if line_txt in boilerplate:
+            continue
+        # 排除純頁碼 (如 "Page 1 of 50", "p. 12", "第 3 頁")
+        if re.fullmatch(r"(?:page|p\.?|第)?\s*\d+\s*(?:of|/|共|\s)?\s*\d*(?:頁)?", line_txt, flags=re.IGNORECASE):
             continue
 
-        if tag == "replace":
-            max_len = max(i2 - i1, j2 - j1)
-            for k in range(max_len):
-                b_idx = i1 + k if (i1 + k) < i2 else None
-                a_idx = j1 + k if (j1 + k) < j2 else None
+        result.append(LineItem(
+            page=page_idx,
+            line_no=running_line,
+            text=line_txt,
+            y0=y0,
+            y1=y1,
+        ))
+        running_line += 1
 
-                if b_idx is not None and a_idx is not None:
-                    b_blk = before_blocks[b_idx]
-                    a_blk = after_blocks[a_idx]
+    return result
 
-                    # 1. 檢驗是否純標點/空白/大小寫相同
-                    if _normalize_for_diff_check(b_blk["text"]) == _normalize_for_diff_check(a_blk["text"]):
-                        continue
 
-                    # 2. 檢驗是否為目錄頁碼順延
-                    if _is_pure_toc_page_shift(b_blk["text"], a_blk["text"]):
-                        continue
+def extract_revision_history_clues(pdf_path: Path) -> list[str]:
+    """
+    從 PDF 前幾頁（通常在 p.1~p.5）偵測並抽取「Version / Revision History」的修訂描述，
+    作為後續正文雙向驗證的「候選變更清單」。
+    """
+    clues: list[str] = []
+    with fitz.open(pdf_path) as doc:
+        search_pages = min(6, doc.page_count)
+        in_history_section = False
 
-                    sec = _find_section_hint(a_blk["text"]) or _find_section_hint(b_blk["text"])
-                    raw_candidates.append({
-                        "type": "modified",
-                        "before_page": b_blk["page"],
-                        "after_page": a_blk["page"],
-                        "section": sec,
-                        "before_text": b_blk["text"],
-                        "after_text": a_blk["text"],
-                    })
-                elif b_idx is not None:
-                    b_blk = before_blocks[b_idx]
-                    if len(b_blk["text"]) <= 3:
-                        continue
-                    raw_candidates.append({
-                        "type": "removed",
-                        "before_page": b_blk["page"],
-                        "after_page": None,
-                        "section": _find_section_hint(b_blk["text"]),
-                        "before_text": b_blk["text"],
-                        "after_text": "",
-                    })
-                elif a_idx is not None:
-                    a_blk = after_blocks[a_idx]
-                    if len(a_blk["text"]) <= 3:
-                        continue
-                    raw_candidates.append({
-                        "type": "added",
-                        "before_page": None,
-                        "after_page": a_blk["page"],
-                        "section": _find_section_hint(a_blk["text"]),
-                        "before_text": "",
-                        "after_text": a_blk["text"],
-                    })
+        for p_idx in range(search_pages):
+            page_text = doc[p_idx].get_text("text")
+            lines = page_text.splitlines()
 
-        elif tag == "delete":
-            for b_idx in range(i1, i2):
-                b_blk = before_blocks[b_idx]
-                if len(b_blk["text"]) <= 3:
+            for line in lines:
+                l_strip = line.strip()
+                if not l_strip:
                     continue
-                raw_candidates.append({
-                    "type": "removed",
-                    "before_page": b_blk["page"],
-                    "after_page": None,
-                    "section": _find_section_hint(b_blk["text"]),
-                    "before_text": b_blk["text"],
-                    "after_text": "",
+
+                if re.search(r"(?:revision|version|document|修訂|版本)\s*(?:history|record|歷程|紀錄|變更)", l_strip, re.IGNORECASE):
+                    in_history_section = True
+                    continue
+
+                if in_history_section:
+                    # 如果遇到下一個大章節標題（如 1.0 Purpose），結束歷程抽取
+                    if re.match(r"^1(?:\.0)?\s+[A-Za-z\u4e00-\u9fa5]", l_strip):
+                        in_history_section = False
+                        break
+
+                    # 抓取包含 Added, Updated, Modified, Removed, 新增, 變更 等關鍵句子
+                    if re.search(r"\b(?:added|updated|modified|removed|revised|change|新增|修改|更新|刪除)\b", l_strip, re.IGNORECASE):
+                        if len(l_strip) > 8:
+                            clues.append(_normalize_text(l_strip))
+
+    # 去重
+    unique_clues = []
+    seen = set()
+    for c in clues:
+        norm = _normalize_for_match(c)
+        if norm and norm not in seen:
+            seen.add(norm)
+            unique_clues.append(c)
+
+    return unique_clues[:30]
+
+
+# 章節標題正則：例如 "5.14.2 ENG/Qual Form...", "5.15.5 Advanced Package", "6. References"
+_SECTION_HEADER_RE = re.compile(
+    r"^(\d+(?:\.\d+)*)\s+([A-Za-z\u4e00-\u9fa5][^\n\r]{2,80})$"
+)
+
+# 無編號之標準關鍵標題
+_NAMED_SECTION_RE = re.compile(
+    r"^(References|Appendix\s*[A-Z\d]*|Attachment\s*[A-Z\d]*|Exhibit\s*[A-Z\d]*|參考文件|附錄)\s*[:：]?\s*(.*)$",
+    re.IGNORECASE,
+)
+
+
+def build_section_tree(lines: list[LineItem]) -> dict[str, SectionNode]:
+    """
+    將平面的文字行結構化為「章節樹（Section Tree）」。
+    以章節編號（如 5.14, 5.14.2, 5.15.5）為 Alignment Key，而非以頁碼為基準。
+    """
+    sections: dict[str, SectionNode] = {}
+    current_sec = SectionNode(
+        key="0",
+        title="Introduction & Preamble",
+        page=lines[0].page if lines else 1,
+        line_no=1,
+    )
+    sections["0"] = current_sec
+
+    current_para_lines: list[str] = []
+
+    def flush_para():
+        if current_para_lines:
+            para = _normalize_text(" ".join(current_para_lines))
+            if para:
+                current_sec.paragraphs.append(para)
+            current_para_lines.clear()
+
+    for item in lines:
+        text = item.text.strip()
+
+        # 檢驗是否為章節標題
+        m_num = _SECTION_HEADER_RE.match(text)
+        m_named = _NAMED_SECTION_RE.match(text) if not m_num else None
+
+        if m_num:
+            flush_para()
+            sec_key = m_num.group(1).strip()
+            sec_title = m_num.group(2).strip()
+            current_sec = SectionNode(
+                key=sec_key,
+                title=sec_title,
+                page=item.page,
+                line_no=item.line_no,
+            )
+            sections[sec_key] = current_sec
+            continue
+        elif m_named:
+            flush_para()
+            sec_key = m_named.group(1).strip().upper()
+            sec_title = m_named.group(2).strip() or sec_key
+            current_sec = SectionNode(
+                key=sec_key,
+                title=sec_title,
+                page=item.page,
+                line_no=item.line_no,
+            )
+            sections[sec_key] = current_sec
+            continue
+
+        # 累積段落文字
+        current_para_lines.append(text)
+        # 若以句號、冒號結尾，則視為段落結束
+        if text.endswith((".", "。", ":", "：", ";", "；")):
+            flush_para()
+
+    flush_para()
+    return sections
+
+
+def align_and_cross_verify_sections(
+    old_sections: dict[str, SectionNode],
+    new_sections: dict[str, SectionNode],
+    old_full_lines: list[LineItem],
+    new_full_lines: list[LineItem],
+) -> list[dict[str, Any]]:
+    """
+    以章節結構樹為基礎（Content-based Alignment），執行雙向正文交叉驗證：
+    1. 雙版本皆存在之章節：比對段落內文差異。
+    2. 新版獨有之章節：回舊版全文檢驗是否真的「新增」，還是僅「重新編號/搬移」。
+    3. 舊版獨有之章節：回新版全文檢驗是否真的「刪除」。
+    """
+    all_keys = set(old_sections.keys()) | set(new_sections.keys())
+    # 依照章節數字層級排序 (如 5.1, 5.2, 5.14, 5.14.1, 5.14.2)
+    def parse_key_sort(k: str):
+        parts = []
+        for p in k.split("."):
+            try:
+                parts.append(int(p))
+            except ValueError:
+                parts.append(9999)
+        return parts
+
+    sorted_keys = sorted(all_keys, key=parse_key_sort)
+    aligned_diffs: list[dict[str, Any]] = []
+
+    old_doc_text = " ".join(l.text for l in old_full_lines).lower()
+    new_doc_text = " ".join(l.text for l in new_full_lines).lower()
+
+    for key in sorted_keys:
+        if key == "0":
+            continue
+
+        in_old = key in old_sections
+        in_new = key in new_sections
+
+        # Case 1: 兩版皆有此章節 -> 比對內容是否有修訂
+        if in_old and in_new:
+            old_s = old_sections[key]
+            new_s = new_sections[key]
+
+            old_norm = _normalize_for_match(old_s.full_text)
+            new_norm = _normalize_for_match(new_s.full_text)
+
+            # 實質內容文字完全相同 -> 無修改，直接略過！
+            if old_norm == new_norm:
+                continue
+
+            # 檢驗標題是否有改
+            title_changed = _normalize_for_match(old_s.title) != _normalize_for_match(new_s.title)
+
+            # 提取具體有差異的段落
+            old_paras = old_s.paragraphs
+            new_paras = new_s.paragraphs
+
+            matcher = SequenceMatcher(
+                None,
+                [_normalize_for_match(p) for p in old_paras],
+                [_normalize_for_match(p) for p in new_paras],
+                autojunk=False,
+            )
+
+            diff_snippets = []
+            for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+                if tag != "equal":
+                    b_sub = " ".join(old_paras[i1:i2])
+                    a_sub = " ".join(new_paras[j1:j2])
+                    if _normalize_for_match(b_sub) != _normalize_for_match(a_sub):
+                        diff_snippets.append((b_sub, a_sub))
+
+            if diff_snippets or title_changed:
+                aligned_diffs.append({
+                    "action": "modified",
+                    "section_key": key,
+                    "section_title": new_s.title,
+                    "old_page": old_s.page,
+                    "new_page": new_s.page,
+                    "old_line": old_s.line_no,
+                    "new_line": new_s.line_no,
+                    "old_snippet": diff_snippets[0][0] if diff_snippets else old_s.full_text[:300],
+                    "new_snippet": diff_snippets[0][1] if diff_snippets else new_s.full_text[:300],
                 })
 
-        elif tag == "insert":
-            for a_idx in range(j1, j2):
-                a_blk = after_blocks[a_idx]
-                if len(a_blk["text"]) <= 3:
-                    continue
-                raw_candidates.append({
-                    "type": "added",
-                    "before_page": None,
-                    "after_page": a_blk["page"],
-                    "section": _find_section_hint(a_blk["text"]),
-                    "before_text": "",
-                    "after_text": a_blk["text"],
+        # Case 2: 新版獨有之章節 -> 驗證是否為新增章節
+        elif in_new and not in_old:
+            new_s = new_sections[key]
+            # 回舊版全文搜尋標題關鍵詞
+            title_search_norm = _normalize_for_match(new_s.title)[:20]
+            if title_search_norm and title_search_norm in old_doc_text:
+                # 舊版已存在類似文字 -> 屬章節重新編號或內容擴充
+                aligned_diffs.append({
+                    "action": "renumbered_or_expanded",
+                    "section_key": key,
+                    "section_title": new_s.title,
+                    "old_page": None,
+                    "new_page": new_s.page,
+                    "old_line": None,
+                    "new_line": new_s.line_no,
+                    "old_snippet": "舊版中分散存在相似描述",
+                    "new_snippet": new_s.full_text[:300],
+                })
+            else:
+                # 舊版完全找不到 -> 確鑿的「新增章節」
+                aligned_diffs.append({
+                    "action": "added_section",
+                    "section_key": key,
+                    "section_title": new_s.title,
+                    "old_page": None,
+                    "new_page": new_s.page,
+                    "old_line": None,
+                    "new_line": new_s.line_no,
+                    "old_snippet": "",
+                    "new_snippet": new_s.full_text[:300],
                 })
 
-    return raw_candidates
+        # Case 3: 舊版獨有之章節 -> 驗證是否被刪除
+        elif in_old and not in_new:
+            old_s = old_sections[key]
+            title_search_norm = _normalize_for_match(old_s.title)[:20]
+            if not (title_search_norm and title_search_norm in new_doc_text):
+                aligned_diffs.append({
+                    "action": "removed_section",
+                    "section_key": key,
+                    "section_title": old_s.title,
+                    "old_page": old_s.page,
+                    "new_page": None,
+                    "old_line": old_s.line_no,
+                    "new_line": None,
+                    "old_snippet": old_s.full_text[:300],
+                    "new_snippet": "",
+                })
+
+    return aligned_diffs
 
 
-def analyze_and_filter_diffs_with_llm(
-    raw_candidates: list[dict[str, Any]],
+def synthesize_semantic_report_with_llm(
+    aligned_diffs: list[dict[str, Any]],
+    revision_clues: list[str],
     settings: Settings,
 ) -> tuple[str, list[str], list[dict[str, Any]]]:
     """
-    將初篩的候選文字差異送交 LLM，由 LLM 依據專業審查規則進行深層語意過濾與歸納整理。
-    回傳: (overall_summary, key_takeaways, clean_changes)
+    將經由「章節樹對齊」與「雙向回正文驗證」所確認的實質差異，
+    交給 LLM 解讀為具備高度業務意義的結構化修訂報告 (Section + Old + New + Meaning)。
     """
-    if not raw_candidates:
-        return "兩份文件文字內容實質一致，未檢測到任何實質文字修訂。", [], []
+    if not aligned_diffs and not revision_clues:
+        return "兩份文件文字結構與各章節內容完全一致，未檢測到任何實質文字修訂。", [], []
 
-    # 組織傳給 LLM 的條目清單
-    candidate_prompts: list[str] = []
-    for idx, c in enumerate(raw_candidates[:120], start=1):
-        bp = c.get("before_page")
-        ap = c.get("after_page")
-        page_info = f"舊版 p.{bp} → 新版 p.{ap}" if (bp and ap) else (f"舊版 p.{bp}" if bp else f"新版 p.{ap}")
-        sec = f"【{c['section']}】" if c.get("section") else ""
+    # 組織結構化差異摘要
+    evidence_blocks: list[str] = []
 
-        b_txt = c["before_text"]
-        a_txt = c["after_text"]
+    if revision_clues:
+        evidence_blocks.append("【新版 Version History（僅供參考之候選線索）】\n" + "\n".join(f"• {c}" for c in revision_clues[:12]))
 
-        if c["type"] == "modified":
-            candidate_prompts.append(
-                f"[候選 #{idx}] ({page_info}){sec} 修改：\n- 舊：{b_txt}\n+ 新：{a_txt}"
-            )
-        elif c["type"] == "added":
-            candidate_prompts.append(
-                f"[候選 #{idx}] ({page_info}){sec} 新增：\n+ 新：{a_txt}"
-            )
-        elif c["type"] == "removed":
-            candidate_prompts.append(
-                f"[候選 #{idx}] ({page_info}){sec} 刪除：\n- 舊：{b_txt}"
-            )
+    diff_lines = []
+    for d in aligned_diffs[:60]:
+        act = d["action"]
+        sec = f"{d['section_key']} {d['section_title']}".strip()
+        op = d.get("old_page")
+        np = d.get("new_page")
+        page_info = f"舊版 p.{op} (Line {d.get('old_line')}) → 新版 p.{np} (Line {d.get('new_line')})" if (op and np) else (f"新版 p.{np} (Line {d.get('new_line')})" if np else f"舊版 p.{op}")
 
-    body_text = "\n\n".join(candidate_prompts)
+        if act == "added_section":
+            diff_lines.append(f"【新增章節】章節: {sec} [{page_info}]\n  新版正文開頭: {d['new_snippet'][:200]}")
+        elif act == "removed_section":
+            diff_lines.append(f"【刪除章節】章節: {sec} [{page_info}]\n  舊版正文開頭: {d['old_snippet'][:200]}")
+        elif act == "modified":
+            diff_lines.append(f"【章節內容修訂】章節: {sec} [{page_info}]\n  - 舊版: {d['old_snippet'][:180]}\n  + 新版: {d['new_snippet'][:180]}")
+        elif act == "renumbered_or_expanded":
+            diff_lines.append(f"【章節編號重組或內容擴充】章節: {sec} [{page_info}]\n  + 新版正文: {d['new_snippet'][:200]}")
+
+    evidence_blocks.append("【經由正文對齊與驗證的實質差異項目】\n" + "\n\n".join(diff_lines))
+    prompt_payload = "\n\n".join(evidence_blocks)
 
     system_prompt = """\
-你是一位極為嚴謹專業的「技術文件與法規合約修訂審查專家」。
-你的任務是審核兩份 PDF 文件的文字差異候選清單，【剔除所有微小與無意義的排版噪音】，只整理出【真正具備商業、法規或技術實質意涵】的精準變更清單。
+你是一位資深半導體與高科技製造業的「SOP / 作業規範（WI）與品質合約審查專家」。
+你的任務是根據「章節對齊與正文交叉驗證後的實質差異」，輸出符合業界規範的高品質變更對照報告。
 
-《嚴格過濾與忽略規則（嚴禁回報以下內容）》
-1. 純排版或格式調整：
-   - 換行斷行、段落位置微調、空格多寡、英文大小寫、全形半形標點符號替換。
-   - 拼字或小語法微修（如 display 改為 displays）。
-2. 純頁碼與目錄流水帳：
-   - 文件頁碼、目錄頁對應的頁碼數字順延（例如因前文增刪導致 References 由 25 頁順延為 29 頁）。
-   - 純粹的章節號碼因順延遞移（如 2.1 變 2.2，但內容完全無修改）。
-3. 頁眉、頁腳、版權流水號：
-   - 文件編號、發行日期、版權年份、頁尾註記等行政流水資訊（除非涉及版本號由 Rev. X 明確更新為 Rev. Y）。
+《分析與解讀準則》
+1. 業務意涵（Meaning）至關重要：
+   - 不能只寫字串差異（例如不能只輸出 "+ W-333"）。
+   - 必須精確寫出業務意義，例如：「章節 5.15.5 引用規範由原先之 F-172，新增要求需同時依照 W-333 執行管制」。
+2. 區分「新增章節」與「內容擴充」：
+   - 若某章節在舊版完全不存在，才判定為新增章節（如 5.14.2 ENG/Qual Form）。
+   - 若某章節在舊版已有基礎規範，新版僅是增加標準格式範例或細項（如 Email title 範例增加 CP/FT 分類），應判定為「既有內容修訂/擴充」，不可草率判定為全新新增。
+3. 嚴禁排版噪音：
+   - 嚴禁提及頁碼遞移流水帳、空格、全半形標點或換行位置。
 
-《必須精準提煉與回報》
-1. 實質內容修改：規格參數、技術條件、操作流程、要求條款、金額、日期限制。
-2. 實質內容增刪：新增章節或全新規範、刪除廢除條例、新增或刪除參考文件（References）、表單（Forms）。
-3. 實質名詞或對象變更：廠商名稱、產品代號、文件代號實質替換、版本號更新。
-
-請務必嚴格輸出符合以下 JSON 格式的內容，不要包含 Markdown 標籤或任何前導文字：
+請嚴格輸出符合以下 JSON 格式的內容，不要包含 Markdown 代碼塊或任何前導/後贅字：
 {
-  "overall_summary": "50~100字的大綱總結，精確概括整份文件的核心修訂重點",
+  "overall_summary": "100字以內的高階管理摘要，清楚概述本次版本升級的關鍵核心（如：新增工程貨生產管制章節、擴充參考文件 W-333 及特定作業格式範例）",
   "key_takeaways": [
-    "核心修訂重點1（包含章節或關鍵項目）",
-    "核心修訂重點2"
+    "關鍵修訂條目1（包含具體章節與規範代號）",
+    "關鍵修訂條目2",
+    "關鍵修訂條目3"
   ],
   "changes": [
     {
-      "type": "modified",
-      "section": "所屬章節名稱或標題（例如：第 6 章 References）",
-      "description": "一句話清晰說明具體修改內容（例如：References 內容由 'N/A' 修改為列出三份參考文件：W-317, W-318, W-314）",
-      "before_text": "舊版原文關鍵句或摘錄（若是新增則留空字串）",
-      "after_text": "新版原文關鍵句或摘錄（若是刪除則留空字串）",
-      "page_hint": "舊版 p.X → 新版 p.Y"
+      "type": "added" | "removed" | "modified",
+      "section": "章節編號與完整名稱（例如：5.15.5 Advanced Package）",
+      "description": "精準的業務意涵解讀（例如：新增引用作業規範 W-333）",
+      "before_text": "舊版原文摘錄（若為新增則填空字串）",
+      "after_text": "新版原文摘錄（若為刪除則填空字串）",
+      "page_hint": "舊版 p.X → 新版 p.Y 或 新版 p.Y"
     }
   ]
 }
 """
 
-    user_prompt = f"以下是初步檢測出的文字差異候選（共 {len(raw_candidates)} 項）：\n\n{body_text}\n\n請以繁體中文進行深度審查過濾，剔除所有排版與頁碼噪聲，僅輸出實質有意義的修訂項目 JSON："
+    user_prompt = f"以下是文件正文結構化比對與驗證出的實質差異依據：\n\n{prompt_payload}\n\n請以繁體中文產出專業的審查總結 JSON："
 
     messages = [
         {"role": "system", "content": system_prompt},
@@ -292,8 +455,7 @@ def analyze_and_filter_diffs_with_llm(
     ]
 
     try:
-        raw_res = _call_llm(messages, settings)
-        raw_res = raw_res.strip()
+        raw_res = _call_llm(messages, settings).strip()
         if raw_res.startswith("```"):
             raw_res = re.sub(r"^```(?:json)?\n?", "", raw_res)
             raw_res = re.sub(r"\n?```$", "", raw_res).strip()
@@ -308,6 +470,7 @@ def analyze_and_filter_diffs_with_llm(
             c_type = str(item.get("type", "modified")).lower()
             if c_type not in ["added", "removed", "modified"]:
                 c_type = "modified"
+
             clean_changes.append({
                 "id": idx,
                 "type": c_type,
@@ -318,14 +481,23 @@ def analyze_and_filter_diffs_with_llm(
                 "page_hint": str(item.get("page_hint", "")).strip(),
             })
 
-        return overall or "已完成實質修訂審查總結。", takeaways, clean_changes
+        return overall or "已完成規範文件結構化比對與業務意涵總結。", takeaways, clean_changes
     except Exception as e:
-        logger.warning("LLM analyze and filter text diffs failed: %s", e)
-        return (
-            f"初步檢測到 {len(raw_candidates)} 處可能文字差異，但 LLM 智能整理逾時或解析失敗，建議重試。",
-            [],
-            [],
-        )
+        logger.warning("LLM semantic report synthesis failed: %s", e)
+        # Fallback to aligned diff items if LLM call fails
+        clean_changes = []
+        for idx, d in enumerate(aligned_diffs[:30], start=1):
+            act = "added" if "added" in d["action"] else ("removed" if "removed" in d["action"] else "modified")
+            clean_changes.append({
+                "id": idx,
+                "type": act,
+                "section_hint": f"{d['section_key']} {d['section_title']}".strip(),
+                "description": f"章節 {d['section_key']} 檢測到實質修訂",
+                "before_text": d.get("old_snippet", ""),
+                "after_text": d.get("new_snippet", ""),
+                "page_hint": f"舊版 p.{d.get('old_page')} → 新版 p.{d.get('new_page')}",
+            })
+        return f"比對出 {len(aligned_diffs)} 處章節結構變更（LLM 整理超時或格式異常，已回退為直接結構顯示）。", [], clean_changes
 
 
 def run_pure_text_compare(
@@ -333,19 +505,30 @@ def run_pure_text_compare(
     after_pdf: Path,
     settings: Settings,
 ) -> dict[str, Any]:
-    """執行端到端純文字比對流程（含 LLM 審查過濾）。"""
+    """
+    執行基於「章節結構樹對齊 + Version History 雙向回正文驗證 + 業務意涵解讀」的端到端純文字比對流程。
+    """
     t0 = time.perf_counter()
 
-    # 1. 抽取段落，徹底去除頁眉與頁腳
-    before_blocks = extract_document_text_blocks(before_pdf)
-    after_blocks = extract_document_text_blocks(after_pdf)
+    # 1. 抽取帶有 Page 與 Line 編號的文字行（自動過濾頁眉/頁腳高頻流水噪聲）
+    old_lines = extract_document_lines_with_provenance(before_pdf)
+    new_lines = extract_document_lines_with_provenance(after_pdf)
 
-    # 2. 初篩候選段落差異（排除純空白、標點、TOC頁碼流水號）
-    raw_candidates = compare_text_blocks(before_blocks, after_blocks)
+    # 2. 抽取新版的 Revision History 變更線索（作為候選清單種子）
+    revision_clues = extract_revision_history_clues(after_pdf)
 
-    # 3. 交由 LLM 深度審查與整理，剔除排版雜訊，產生真正有意義的變更清單
-    overall_summary, key_takeaways, clean_changes = analyze_and_filter_diffs_with_llm(
-        raw_candidates, settings
+    # 3. 建立章節樹（以章節編號為 Key，徹底脫鉤頁碼位移）
+    old_sections = build_section_tree(old_lines)
+    new_sections = build_section_tree(new_lines)
+
+    # 4. 進行章節樹對齊與雙向正文交叉驗證
+    aligned_diffs = align_and_cross_verify_sections(
+        old_sections, new_sections, old_lines, new_lines
+    )
+
+    # 5. LLM 業務意涵深度解讀 (Section + Old + New + Meaning)
+    overall_summary, key_takeaways, clean_changes = synthesize_semantic_report_with_llm(
+        aligned_diffs, revision_clues, settings
     )
 
     t1 = time.perf_counter()
@@ -372,12 +555,12 @@ def generate_text_diff_html_report(
     report_data: dict[str, Any],
     model_name: str | None = None,
 ) -> str:
-    """產生精美獨立的純文字比對與總結 HTML 報告。"""
+    """產生精美、支援列印與導航的結構化規範審查 HTML 報告。"""
     time_str = time.strftime("%Y-%m-%d %H:%M:%S")
     overall = html.escape(report_data.get("overall_summary", ""))
     takeaways = report_data.get("key_takeaways", [])
     changes = report_data.get("changes", [])
-    model = model_name or "LLM 文字模型"
+    model = model_name or "LLM 結構化文字模型"
     elapsed = report_data.get("elapsed_seconds", 0.0)
 
     takeaways_html = "".join(f"<li>{html.escape(t)}</li>" for t in takeaways)
@@ -389,7 +572,7 @@ def generate_text_diff_html_report(
         tag_text = "修改" if c_type == "modified" else ("新增" if c_type == "added" else "刪除")
         page_info = html.escape(c.get("page_hint", ""))
         sec_info = f'<span class="sec-badge">{html.escape(c["section_hint"])}</span>' if c.get("section_hint") else ""
-        desc_info = f'<div class="diff-desc">{html.escape(c["description"])}</div>' if c.get("description") else ""
+        desc_info = f'<div class="diff-desc"><span class="meaning-lbl">【實質修訂意涵】</span>{html.escape(c["description"])}</div>' if c.get("description") else ""
 
         body_html = ""
         b_txt = c.get("before_text", "").strip()
@@ -399,20 +582,20 @@ def generate_text_diff_html_report(
             if c_type == "modified":
                 body_html = f'''
                 <div class="diff-block">
-                  <div class="diff-pane diff-before"><div class="diff-label">舊版文字</div><div class="diff-text">{html.escape(b_txt)}</div></div>
-                  <div class="diff-pane diff-after"><div class="diff-label">新版文字</div><div class="diff-text">{html.escape(a_txt)}</div></div>
+                  <div class="diff-pane diff-before"><div class="diff-label">舊版原文依據</div><div class="diff-text">{html.escape(b_txt)}</div></div>
+                  <div class="diff-pane diff-after"><div class="diff-label">新版原文依據</div><div class="diff-text">{html.escape(a_txt)}</div></div>
                 </div>
                 '''
             elif c_type == "added":
                 body_html = f'''
                 <div class="diff-block">
-                  <div class="diff-pane diff-after" style="grid-column: span 2;"><div class="diff-label">新增內容</div><div class="diff-text">{html.escape(a_txt)}</div></div>
+                  <div class="diff-pane diff-after" style="grid-column: span 2;"><div class="diff-label">新版新增規範內容</div><div class="diff-text">{html.escape(a_txt)}</div></div>
                 </div>
                 '''
             elif c_type == "removed":
                 body_html = f'''
                 <div class="diff-block">
-                  <div class="diff-pane diff-before" style="grid-column: span 2;"><div class="diff-label">刪除內容</div><div class="diff-text">{html.escape(b_txt)}</div></div>
+                  <div class="diff-pane diff-before" style="grid-column: span 2;"><div class="diff-label">舊版廢除/刪除內容</div><div class="diff-text">{html.escape(b_txt)}</div></div>
                 </div>
                 '''
 
@@ -429,13 +612,13 @@ def generate_text_diff_html_report(
         </div>
         ''')
 
-    content_html = "".join(cards_html) if cards_html else '<div class="empty-state">兩份文件文字內容完全一致，未檢測到實質修訂項目。</div>'
+    content_html = "".join(cards_html) if cards_html else '<div class="empty-state">兩份文件文字結構與各章節內容完全一致，未檢測到實質修訂項目。</div>'
 
     return f"""<!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8">
-  <title>PDF 純文字審查與 AI 總結報告 - {time_str}</title>
+  <title>SOP / WI 結構化審查與 AI 變更報告 - {time_str}</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <style>
     :root {{
@@ -486,29 +669,30 @@ def generate_text_diff_html_report(
     .takeaway-list li {{ margin-bottom: 6px; }}
     .diff-card {{
       background: var(--card); border: 1px solid var(--border); border-radius: 10px;
-      margin-bottom: 16px; padding: 18px; box-shadow: 0 1px 4px rgba(0,0,0,0.02);
+      margin-bottom: 16px; padding: 20px; box-shadow: 0 1px 4px rgba(0,0,0,0.02);
     }}
     .diff-card-head {{
-      display: flex; align-items: center; gap: 12px; margin-bottom: 10px;
+      display: flex; align-items: center; gap: 12px; margin-bottom: 12px;
       padding-bottom: 8px; border-bottom: 1px solid #f1f5f9; font-size: 13px;
     }}
     .type-tag {{
-      padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 700;
+      padding: 3px 9px; border-radius: 4px; font-size: 12px; font-weight: 700;
     }}
     .tag-modified {{ background: var(--warning-bg); color: var(--warning); border: 1px solid #fde68a; }}
     .tag-added {{ background: var(--success-bg); color: var(--success); border: 1px solid #bbf7d0; }}
     .tag-removed {{ background: var(--danger-bg); color: var(--danger); border: 1px solid #fecaca; }}
+    .meaning-lbl {{ color: #0369a1; font-weight: 700; margin-right: 4px; }}
     .diff-desc {{
-      font-size: 14px; font-weight: 600; color: #1e293b; margin-bottom: 12px;
+      font-size: 15px; font-weight: 600; color: #1e293b; margin-bottom: 14px; line-height: 1.5;
     }}
-    .page-meta {{ color: var(--muted); font-weight: 500; }}
-    .sec-badge {{ background: #eff6ff; color: #1d4ed8; padding: 2px 8px; border-radius: 4px; font-weight: 600; }}
+    .page-meta {{ color: var(--muted); font-weight: 600; font-size: 12px; }}
+    .sec-badge {{ background: #eff6ff; color: #1d4ed8; padding: 3px 10px; border-radius: 4px; font-weight: 700; font-size: 13px; }}
     .item-id {{ margin-left: auto; color: #94a3b8; font-family: monospace; font-size: 12px; }}
     .diff-block {{ display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }}
-    .diff-pane {{ border-radius: 6px; padding: 12px 14px; font-size: 14px; }}
+    .diff-pane {{ border-radius: 6px; padding: 12px 14px; font-size: 13px; }}
     .diff-before {{ background: #fff5f5; border: 1px solid #fed7d7; color: #9b2c2c; }}
     .diff-after {{ background: #f0fff4; border: 1px solid #c6f6d5; color: #22543d; }}
-    .diff-label {{ font-size: 11px; font-weight: 700; text-transform: uppercase; margin-bottom: 6px; opacity: 0.8; }}
+    .diff-label {{ font-size: 11px; font-weight: 800; text-transform: uppercase; margin-bottom: 6px; opacity: 0.8; }}
     .empty-state {{ text-align: center; padding: 48px; color: var(--muted); background: var(--card); border-radius: 12px; border: 1px dashed var(--border); }}
     .footer {{ text-align: center; font-size: 12px; color: #94a3b8; margin-top: 36px; padding-top: 16px; border-top: 1px solid var(--border); }}
     @media (max-width: 768px) {{
@@ -519,7 +703,7 @@ def generate_text_diff_html_report(
 <body>
   <div class="container">
     <header class="header">
-      <h1>⚡ PDF 純文字審查與 AI 總結報告</h1>
+      <h1>📑 SOP / WI 結構化審查與 AI 變更報告</h1>
       <div class="meta-row">
         <div>舊版：<strong>{html.escape(before_filename)}</strong></div>
         <div>新版：<strong>{html.escape(after_filename)}</strong></div>
@@ -558,12 +742,12 @@ def generate_text_diff_html_report(
     </section>
 
     <div style="font-size: 18px; font-weight: 700; margin: 24px 0 14px; color: #0f172a;">
-      📑 實質修訂清單 ({len(changes)} 項)
+      📑 結構化修訂清單 ({len(changes)} 項)
     </div>
     {content_html}
 
     <footer class="footer">
-      Generated by PDF Compare Viewer (Pure Text Review Mode)
+      Generated by PDF Compare Viewer (Structured Document Alignment Mode)
     </footer>
   </div>
 </body>
