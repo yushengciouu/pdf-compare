@@ -32,9 +32,9 @@ class Settings(BaseSettings):
     compare_task_hard_timeout_sec: int = 1500
 
     # LLM 分析相關設定
-    llm_base_url: str = "http://192.168.39.143:8001"
+    llm_base_url: str = "http://ai.sigurd.com.tw:8008"
     llm_api_key: str | None = None
-    llm_model: str = "gemma-4:31B"
+    llm_model: str = "qwen4-35B-A3B"
     llm_max_tokens: int = 16384
     llm_temperature: float = 0.2
     llm_analyze_dpi: int = 72  # 傳給 LLM 的縮圖解析度，越低 token 越少
