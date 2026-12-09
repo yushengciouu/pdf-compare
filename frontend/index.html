@@ -491,7 +491,32 @@
       }
       .diff-svg-overlay rect {
         pointer-events: all;
-        cursor: default;
+        cursor: pointer;
+        transition: filter 0.15s ease, stroke-width 0.15s ease;
+      }
+      .diff-svg-overlay rect:hover {
+        filter: brightness(0.92);
+        stroke-width: 2.5;
+      }
+      @keyframes diffBoxPulse {
+        0%, 100% { stroke-width: 3.5; filter: drop-shadow(0 0 4px rgba(37, 99, 235, 0.85)); }
+        50% { stroke-width: 5.5; filter: drop-shadow(0 0 8px rgba(37, 99, 235, 1)); }
+      }
+      .diff-svg-overlay rect.diff-box-active {
+        animation: diffBoxPulse 0.7s ease-in-out 3;
+        stroke: #2563eb !important;
+      }
+      .analyze-changes li {
+        cursor: pointer;
+        border-radius: 4px;
+        transition: background-color 0.15s ease, outline 0.15s ease;
+      }
+      .analyze-changes li:hover {
+        background-color: rgba(37, 99, 235, 0.08);
+      }
+      .analyze-changes li.change-item-active {
+        background-color: rgba(37, 99, 235, 0.16);
+        outline: 1.5px solid #2563eb;
       }
 
       @media (max-width: 900px) {
@@ -869,10 +894,49 @@
 
         const stateLabels = { paired: "配對頁", inserted: "新增頁", deleted: "刪除頁" };
 
+        // 跳至指定槽位並高亮對應 change_index 的方框
+        function focusSlotChange(slotId, changeIdx = null) {
+          const browser = document.getElementById("analyzeBrowser");
+          if (!browser) return;
+          browser.style.display = "";
+          browser.scrollIntoView({ behavior: "smooth", block: "start" });
+
+          const beforeCard = document.getElementById(`analyze-before-slot-${slotId}`);
+          if (beforeCard) {
+            const pane = document.getElementById("analyzeBrowserBefore");
+            const headerHeight = pane.querySelector("h4")?.offsetHeight || 0;
+            pane.scrollTop = beforeCard.offsetTop - headerHeight;
+            beforeCard.style.outline = "2px solid #3b82f6";
+            setTimeout(() => { beforeCard.style.outline = ""; }, 1800);
+          }
+          const afterCard = document.getElementById(`analyze-after-slot-${slotId}`);
+          if (afterCard) {
+            const pane = document.getElementById("analyzeBrowserAfter");
+            const headerHeight = pane.querySelector("h4")?.offsetHeight || 0;
+            pane.scrollTop = afterCard.offsetTop - headerHeight;
+            afterCard.style.outline = "2px solid #3b82f6";
+            setTimeout(() => { afterCard.style.outline = ""; }, 1800);
+          }
+
+          if (changeIdx !== null && changeIdx !== undefined) {
+            document.querySelectorAll(".diff-svg-overlay rect.diff-box-active").forEach((el) => {
+              el.classList.remove("diff-box-active");
+            });
+            const rects = document.querySelectorAll(
+              `.diff-svg-overlay rect[data-slot="${slotId}"][data-change-idx="${changeIdx}"]`
+            );
+            rects.forEach((r) => {
+              r.classList.add("diff-box-active");
+              setTimeout(() => r.classList.remove("diff-box-active"), 2300);
+            });
+          }
+        }
+        window.__focusSlotChange = focusSlotChange;
+
         // 建立帶 SVG 差異標示的圖片包裝容器
-        // boxes: [{type, x, y, w, h, text_before, text_after}]
+        // boxes: [{type, x, y, w, h, text_before, text_after, change_index, source}]
         // 顏色：removed=紅, added=綠, replaced=黃
-        function buildDiffImgWrap(imgSrc, imgAlt, boxes) {
+        function buildDiffImgWrap(imgSrc, imgAlt, boxes, slotId) {
           const wrap = document.createElement("div");
           wrap.className = "diff-img-wrap";
 
@@ -886,9 +950,9 @@
           svg.setAttribute("class", "diff-svg-overlay");
 
           const BOX_COLORS = {
-            removed:  { fill: "rgba(220,38,38,0.15)",  stroke: "#dc2626" },
-            added:    { fill: "rgba(22,163,74,0.15)",   stroke: "#16a34a" },
-            replaced: { fill: "rgba(202,138,4,0.15)",   stroke: "#ca8a04" },
+            removed:  { fill: "rgba(220,38,38,0.16)",  stroke: "#dc2626" },
+            added:    { fill: "rgba(22,163,74,0.16)",   stroke: "#16a34a" },
+            replaced: { fill: "rgba(202,138,4,0.16)",   stroke: "#ca8a04" },
           };
 
           function drawBoxes() {
@@ -907,17 +971,34 @@
               rect.setAttribute("height", box.h);
               rect.setAttribute("fill", color.fill);
               rect.setAttribute("stroke", color.stroke);
-              rect.setAttribute("stroke-width", "2");
+              rect.setAttribute("stroke-width", "1.8");
               rect.setAttribute("rx", "2");
+              if (box.source === "visual") {
+                rect.setAttribute("stroke-dasharray", "4 3");
+              }
+              if (slotId !== undefined && box.change_index !== null && box.change_index !== undefined) {
+                rect.setAttribute("data-slot", String(slotId));
+                rect.setAttribute("data-change-idx", String(box.change_index));
+                rect.addEventListener("click", () => {
+                  const targetLi = document.getElementById(`change-item-${slotId}-${box.change_index}`);
+                  if (targetLi) {
+                    targetLi.scrollIntoView({ behavior: "smooth", block: "center" });
+                    targetLi.classList.add("change-item-active");
+                    setTimeout(() => targetLi.classList.remove("change-item-active"), 2000);
+                  }
+                });
+              }
               // Tooltip
               if (box.text_before || box.text_after) {
                 const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
-                if (box.type === "replaced") {
+                if (box.type === "replaced" && box.text_before && box.text_after) {
                   title.textContent = `${box.text_before} → ${box.text_after}`;
                 } else if (box.type === "removed") {
                   title.textContent = `已刪除：${box.text_before}`;
-                } else {
+                } else if (box.type === "added") {
                   title.textContent = `新增：${box.text_after}`;
+                } else {
+                  title.textContent = box.text_before || box.text_after;
                 }
                 rect.appendChild(title);
               }
@@ -951,7 +1032,8 @@
             const wrap = buildDiffImgWrap(
               slot.before_image,
               `before slot ${slot.slot}`,
-              slot.before_text_boxes || []
+              slot.before_text_boxes || [],
+              slot.slot
             );
             beforeCard.appendChild(wrap);
           } else {
@@ -974,7 +1056,8 @@
             const wrap = buildDiffImgWrap(
               slot.after_image,
               `after slot ${slot.slot}`,
-              slot.after_text_boxes || []
+              slot.after_text_boxes || [],
+              slot.slot
             );
             afterCard.appendChild(wrap);
           } else {
@@ -1150,11 +1233,18 @@
 
             const ul = document.createElement("ul");
             ul.className = "analyze-changes";
-            changesList.forEach((c) => {
+            changesList.forEach((c, cIdx) => {
               const li = document.createElement("li");
+              li.id = `change-item-${p.slot}-${cIdx}`;
               li.className = c.type;
               li.dataset.fv = isVersionChangeItem(c) ? "1" : "0";
+              li.title = "點擊定位並高亮對應標記框";
               li.textContent = `[${c.type}] ${c.description}`;
+              li.addEventListener("click", () => {
+                if (typeof window.__focusSlotChange === "function") {
+                  window.__focusSlotChange(p.slot, cIdx);
+                }
+              });
               ul.appendChild(li);
             });
             item.appendChild(ul);

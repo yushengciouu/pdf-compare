@@ -85,6 +85,8 @@ ChangeType = Literal["added", "removed", "modified"]
 class PageChange(BaseModel):
     type: ChangeType
     description: str
+    before_quote: str = ""
+    after_quote: str = ""
 
 
 class PageAnalysisResult(BaseModel):
@@ -114,6 +116,8 @@ class TextDiffBox(BaseModel):
     h: int
     text_before: str = ""
     text_after: str = ""
+    change_index: int | None = None
+    source: str = "text"  # "text" | "visual"
 
 
 class AnalyzeSlotInfo(BaseModel):

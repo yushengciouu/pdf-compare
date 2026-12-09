@@ -584,15 +584,22 @@ def _build_prompt(
     {
       "slot": <槽位編號，整數>,
       "changes": [
-        {"type": "added",    "category": "content",  "description": "（新增了什麼）"},
-        {"type": "removed",  "category": "content",  "description": "（刪除了什麼）"},
-        {"type": "modified", "category": "content",  "description": "（修改了什麼，從「舊內容」改為「新內容」）"},
-        {"type": "modified", "category": "reorder",  "description": "（章節號碼/圖表編號因增刪順延遞移，內容無實質變更）"},
-        {"type": "modified", "category": "version",  "description": "（文件版本號、發布日期、版權年份等行政資訊變更）"}
+        {"type": "added",    "category": "content",  "description": "（新增了什麼）", "before_quote": "", "after_quote": "（新版 PDF 原文精確片段）"},
+        {"type": "removed",  "category": "content",  "description": "（刪除了什麼）", "before_quote": "（舊版 PDF 原文精確片段）", "after_quote": ""},
+        {"type": "modified", "category": "content",  "description": "（修改了什麼，從「舊內容」改為「新內容」）", "before_quote": "（舊版原文精確片段）", "after_quote": "（新版原文精確片段）"},
+        {"type": "modified", "category": "reorder",  "description": "（章節號碼/圖表編號因增刪順延遞移，內容無實質變更）", "before_quote": "", "after_quote": ""},
+        {"type": "modified", "category": "version",  "description": "（文件版本號、發布日期、版權年份等行政資訊變更）", "before_quote": "（舊版原文精確片段）", "after_quote": "（新版原文精確片段）"}
       ]
     }
   ]
 }
+
+《before_quote / after_quote 欄位規則（用於精準框選標記）》
+- 每筆 change 請盡量填入 `before_quote`（舊版原文）與 `after_quote`（新版原文）：
+  - `added`：`before_quote` 填 `""`，`after_quote` 填新版 PDF 原文精確片段
+  - `removed`：`before_quote` 填舊版 PDF 原文精確片段，`after_quote` 填 `""`
+  - `modified`：兩者皆填對應的舊版／新版原文精確片段
+- 請直接從上方文字差異（unified diff 的 `-` / `+` 行）或頁面原文**逐字複製**（保持原本的語言、大小寫、數字與符號，**不要翻譯或改寫**），長度建議 4~40 字，足以唯一鎖定修改位置即可；若為純圖片/流程圖變更沒有對應文字，留空 `""`。
 
 《category 欄位說明》
 每個 change 項目必須填入以下三種 category 之一：
@@ -845,12 +852,18 @@ def _persist_renders(
                 raw = img_file.read_bytes()
                 after_image = f"data:image/png;base64,{base64.b64encode(raw).decode('ascii')}"
 
-        # 根據 LLM changes 在 PDF 文字層搜尋差異位置（Plan B）
+        # 根據 LLM changes 在 PDF 文字層搜尋差異位置（優先使用 quote，退回 regex，無文字時退回視覺差異）
         before_text_boxes: list[dict] = []
         after_text_boxes: list[dict] = []
         slot_no = int(entry["slot"])
         changes = (slot_to_changes or {}).get(slot_no, [])
         state = entry.get("state", "paired")
+        before_png_path = (
+            before_render_dir / f"{int(bp):04d}.png" if bp is not None else None
+        )
+        after_png_path = (
+            after_render_dir / f"{int(ap):04d}.png" if ap is not None else None
+        )
         if before_pdf is not None and after_pdf is not None and changes:
             try:
                 diff_result = search_changes_boxes(
@@ -861,6 +874,8 @@ def _persist_renders(
                     changes=changes,
                     dpi=float(settings.llm_analyze_dpi),
                     state=state,
+                    before_png=before_png_path,
+                    after_png=after_png_path,
                 )
                 before_text_boxes = diff_result["before_boxes"]
                 after_text_boxes = diff_result["after_boxes"]
@@ -1783,7 +1798,9 @@ def build_analyze_report(
                         fixed_changes.append({
                             "type": "added",
                             "category": "content",
-                            "description": desc or "新增頁面內容"
+                            "description": desc or "新增頁面內容",
+                            "before_quote": "",
+                            "after_quote": change.get("after_quote", "") or change.get("before_quote", ""),
                         })
                     if not fixed_changes:
                         fixed_changes.append({
@@ -1806,7 +1823,9 @@ def build_analyze_report(
                         fixed_changes.append({
                             "type": "removed",
                             "category": "content",
-                            "description": desc or "刪除舊版頁面內容"
+                            "description": desc or "刪除舊版頁面內容",
+                            "before_quote": change.get("before_quote", "") or change.get("after_quote", ""),
+                            "after_quote": "",
                         })
                     if not fixed_changes:
                         fixed_changes.append({

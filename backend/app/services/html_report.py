@@ -100,7 +100,7 @@ def generate_html_report(
         changes = p.get("changes", [])
 
         changes_html_list = []
-        for ch in changes:
+        for ch_idx, ch in enumerate(changes):
             ch_type = ch.get("type", "modified")
             desc = html.escape(ch.get("description", ""))
 
@@ -111,7 +111,8 @@ def generate_html_report(
                 type_label = "刪除"
 
             changes_html_list.append(
-                f'<li class="change-item change-{ch_type}">'
+                f'<li class="change-item change-{ch_type}" id="change-item-{slot}-{ch_idx}" '
+                f'onclick="jumpToSlot({slot}, {ch_idx})" title="點擊定位並高亮對應標記框">'
                 f'<span class="change-tag change-tag-{ch_type}">{type_label}</span>'
                 f'<span class="change-text">{desc}</span>'
                 f'</li>'
@@ -624,6 +625,30 @@ def generate_html_report(
     }}
     .diff-svg-overlay rect {{
       pointer-events: all;
+      cursor: pointer;
+      transition: filter 0.15s ease, stroke-width 0.15s ease;
+    }}
+    .diff-svg-overlay rect:hover {{
+      filter: brightness(0.92);
+      stroke-width: 2.5;
+    }}
+    @keyframes diffBoxPulse {{
+      0%, 100% {{ stroke-width: 3.5; filter: drop-shadow(0 0 4px rgba(37, 99, 235, 0.85)); }}
+      50% {{ stroke-width: 5.5; filter: drop-shadow(0 0 8px rgba(37, 99, 235, 1)); }}
+    }}
+    .diff-svg-overlay rect.diff-box-active {{
+      animation: diffBoxPulse 0.7s ease-in-out 3;
+      stroke: #2563eb !important;
+    }}
+    .change-item {{
+      cursor: pointer;
+    }}
+    .change-item:hover {{
+      background: rgba(37, 99, 235, 0.08);
+    }}
+    .change-item.change-item-active {{
+      background: rgba(37, 99, 235, 0.16);
+      outline: 1.5px solid #2563eb;
     }}
     .placeholder-box {{
       flex: 1;
@@ -738,16 +763,33 @@ def generate_html_report(
         rect.setAttribute("height", box.h);
         rect.setAttribute("fill", color.fill);
         rect.setAttribute("stroke", color.stroke);
-        rect.setAttribute("stroke-width", "2");
+        rect.setAttribute("stroke-width", "1.8");
         rect.setAttribute("rx", "2");
+        if (box.source === "visual") {{
+          rect.setAttribute("stroke-dasharray", "4 3");
+        }}
+        if (box.change_index !== null && box.change_index !== undefined) {{
+          rect.setAttribute("data-slot", String(slotNo));
+          rect.setAttribute("data-change-idx", String(box.change_index));
+          rect.addEventListener("click", () => {{
+            const li = document.getElementById(`change-item-${{slotNo}}-${{box.change_index}}`);
+            if (li) {{
+              li.scrollIntoView({{ behavior: "smooth", block: "center" }});
+              li.classList.add("change-item-active");
+              setTimeout(() => li.classList.remove("change-item-active"), 2000);
+            }}
+          }});
+        }}
         if (box.text_before || box.text_after) {{
           const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
-          if (box.type === "replaced") {{
+          if (box.type === "replaced" && box.text_before && box.text_after) {{
             title.textContent = `${{box.text_before}} → ${{box.text_after}}`;
           }} else if (box.type === "removed") {{
             title.textContent = `已刪除：${{box.text_before}}`;
-          }} else {{
+          }} else if (box.type === "added") {{
             title.textContent = `新增：${{box.text_after}}`;
+          }} else {{
+            title.textContent = box.text_before || box.text_after;
           }}
           rect.appendChild(title);
         }}
@@ -784,7 +826,7 @@ def generate_html_report(
     }});
     window.addEventListener("resize", scheduleSyncHeights);
 
-    function jumpToSlot(slotId) {{
+    function jumpToSlot(slotId, changeIdx = null) {{
       const browser = document.getElementById("analyzeBrowser");
       if (!browser) return;
       browser.scrollIntoView({{ behavior: "smooth", block: "start" }});
@@ -803,6 +845,19 @@ def generate_html_report(
         afterPane.scrollTop = afterCard.offsetTop - 40;
         afterCard.style.outline = "2px solid #3b82f6";
         setTimeout(() => {{ afterCard.style.outline = ""; }}, 2000);
+      }}
+
+      if (changeIdx !== null && changeIdx !== undefined) {{
+        document.querySelectorAll(".diff-svg-overlay rect.diff-box-active").forEach((el) => {{
+          el.classList.remove("diff-box-active");
+        }});
+        const rects = document.querySelectorAll(
+          `.diff-svg-overlay rect[data-slot="${{slotId}}"][data-change-idx="${{changeIdx}}"]`
+        );
+        rects.forEach((r) => {{
+          r.classList.add("diff-box-active");
+          setTimeout(() => r.classList.remove("diff-box-active"), 2300);
+        }});
       }}
     }}
 
