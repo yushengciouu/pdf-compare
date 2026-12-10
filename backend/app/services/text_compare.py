@@ -197,36 +197,46 @@ def build_section_tree(lines: list[LineItem]) -> dict[str, SectionNode]:
                 current_sec.paragraphs.append(para)
             current_para_lines.clear()
 
+    def register_section(sec_key: str, sec_title: str, page: int, line_no: int) -> SectionNode:
+        """
+        註冊新章節節點，避免目錄（TOC）或重複標題直接覆蓋既有正文。
+        - 若舊節點為空段落（多為目錄項），以新正文取代
+        - 若舊節點已有實際內文，保留舊節點並為新節點分配唯一 key（如 5.1#2）
+        """
+        node = SectionNode(key=sec_key, title=sec_title, page=page, line_no=line_no)
+        existing = sections.get(sec_key)
+        if existing is None or not existing.paragraphs:
+            sections[sec_key] = node
+            return node
+        dup = 2
+        while f"{sec_key}#{dup}" in sections:
+            dup += 1
+        unique_key = f"{sec_key}#{dup}"
+        node.key = unique_key
+        sections[unique_key] = node
+        return node
+
     for item in lines:
         text = item.text.strip()
 
+        # 排除目錄點線行（如 "EXHIBIT 1 Terms and Conditions ....... 31"），避免誤判為正文大章節
+        is_toc_line = bool(re.search(r"[.·…]{3,}\s*\d{1,4}\s*$", text))
+
         # 檢驗是否為章節標題
-        m_num = _SECTION_HEADER_RE.match(text)
-        m_named = _NAMED_SECTION_RE.match(text) if not m_num else None
+        m_num = _SECTION_HEADER_RE.match(text) if not is_toc_line else None
+        m_named = _NAMED_SECTION_RE.match(text) if (not m_num and not is_toc_line) else None
 
         if m_num:
             flush_para()
             sec_key = m_num.group(1).strip()
             sec_title = m_num.group(2).strip()
-            current_sec = SectionNode(
-                key=sec_key,
-                title=sec_title,
-                page=item.page,
-                line_no=item.line_no,
-            )
-            sections[sec_key] = current_sec
+            current_sec = register_section(sec_key, sec_title, item.page, item.line_no)
             continue
         elif m_named:
             flush_para()
             sec_key = m_named.group(1).strip().upper()
             sec_title = m_named.group(2).strip() or sec_key
-            current_sec = SectionNode(
-                key=sec_key,
-                title=sec_title,
-                page=item.page,
-                line_no=item.line_no,
-            )
-            sections[sec_key] = current_sec
+            current_sec = register_section(sec_key, sec_title, item.page, item.line_no)
             continue
 
         # 累積段落文字
@@ -252,25 +262,38 @@ def align_and_cross_verify_sections(
     3. 舊版獨有之章節：回新版全文檢驗是否真的「刪除」。
     """
     all_keys = set(old_sections.keys()) | set(new_sections.keys())
-    # 依照章節數字層級排序 (如 5.1, 5.2, 5.14, 5.14.1, 5.14.2)
+    # 依照章節數字層級排序 (如 5.1, 5.2, 5.14, 5.14.1, 5.14.2, 5.14.2#2)
     def parse_key_sort(k: str):
+        base, _, dup_str = k.partition("#")
         parts = []
-        for p in k.split("."):
+        for p in base.split("."):
             try:
                 parts.append(int(p))
             except ValueError:
                 parts.append(9999)
+        try:
+            parts.append(int(dup_str) if dup_str else 0)
+        except ValueError:
+            parts.append(9999)
         return parts
 
     sorted_keys = sorted(all_keys, key=parse_key_sort)
     aligned_diffs: list[dict[str, Any]] = []
 
-    old_doc_text = " ".join(l.text for l in old_full_lines).lower()
-    new_doc_text = " ".join(l.text for l in new_full_lines).lower()
+    # 雙側全文皆以 _normalize_for_match 正規化，避免去空白後的標題永遠比對不到含空白的全文
+    old_doc_norm = _normalize_for_match(" ".join(l.text for l in old_full_lines))
+    new_doc_norm = _normalize_for_match(" ".join(l.text for l in new_full_lines))
+
+    has_numbered_sections = any(k != "0" for k in all_keys)
 
     for key in sorted_keys:
-        if key == "0":
-            continue
+        # 若文件有正常章節編號，僅在前言區("0")有足夠實質內文差異時才納入比對；
+        # 若整份文件完全無章節編號（如合約/表單），絕不跳過 "0"
+        if key == "0" and has_numbered_sections:
+            o0 = old_sections.get("0")
+            n0 = new_sections.get("0")
+            if not o0 or not n0 or (len(o0.paragraphs) == 0 and len(n0.paragraphs) == 0):
+                continue
 
         in_old = key in old_sections
         in_new = key in new_sections
@@ -309,7 +332,21 @@ def align_and_cross_verify_sections(
                     if _normalize_for_match(b_sub) != _normalize_for_match(a_sub):
                         diff_snippets.append((b_sub, a_sub))
 
-            if diff_snippets or title_changed:
+            if diff_snippets:
+                # 保留同一章節內的多處獨立修改（最多 5 處），避免只取 [0] 漏掉後續修訂
+                for b_sub, a_sub in diff_snippets[:5]:
+                    aligned_diffs.append({
+                        "action": "modified",
+                        "section_key": key,
+                        "section_title": new_s.title,
+                        "old_page": old_s.page,
+                        "new_page": new_s.page,
+                        "old_line": old_s.line_no,
+                        "new_line": new_s.line_no,
+                        "old_snippet": b_sub,
+                        "new_snippet": a_sub,
+                    })
+            elif title_changed:
                 aligned_diffs.append({
                     "action": "modified",
                     "section_key": key,
@@ -318,17 +355,21 @@ def align_and_cross_verify_sections(
                     "new_page": new_s.page,
                     "old_line": old_s.line_no,
                     "new_line": new_s.line_no,
-                    "old_snippet": diff_snippets[0][0] if diff_snippets else old_s.full_text[:300],
-                    "new_snippet": diff_snippets[0][1] if diff_snippets else new_s.full_text[:300],
+                    "old_snippet": old_s.title,
+                    "new_snippet": new_s.title,
                 })
 
         # Case 2: 新版獨有之章節 -> 驗證是否為新增章節
         elif in_new and not in_old:
             new_s = new_sections[key]
-            # 回舊版全文搜尋標題關鍵詞
-            title_search_norm = _normalize_for_match(new_s.title)[:20]
-            if title_search_norm and title_search_norm in old_doc_text:
-                # 舊版已存在類似文字 -> 屬章節重新編號或內容擴充
+            # 回舊版正規化全文搜尋標題或正文首段，正確區分「重編號/搬移」與「真正新增」
+            title_search_norm = _normalize_for_match(new_s.title)[:24]
+            body_search_norm = _normalize_for_match(new_s.full_text)[:32]
+            found_in_old = (
+                (len(title_search_norm) >= 6 and title_search_norm in old_doc_norm)
+                or (len(body_search_norm) >= 16 and body_search_norm in old_doc_norm)
+            )
+            if found_in_old:
                 aligned_diffs.append({
                     "action": "renumbered_or_expanded",
                     "section_key": key,
@@ -337,11 +378,10 @@ def align_and_cross_verify_sections(
                     "new_page": new_s.page,
                     "old_line": None,
                     "new_line": new_s.line_no,
-                    "old_snippet": "舊版中分散存在相似描述",
+                    "old_snippet": "舊版中存在相同標題或相似章節內容（可能重新編號）",
                     "new_snippet": new_s.full_text[:300],
                 })
             else:
-                # 舊版完全找不到 -> 確鑿的「新增章節」
                 aligned_diffs.append({
                     "action": "added_section",
                     "section_key": key,
@@ -357,8 +397,13 @@ def align_and_cross_verify_sections(
         # Case 3: 舊版獨有之章節 -> 驗證是否被刪除
         elif in_old and not in_new:
             old_s = old_sections[key]
-            title_search_norm = _normalize_for_match(old_s.title)[:20]
-            if not (title_search_norm and title_search_norm in new_doc_text):
+            title_search_norm = _normalize_for_match(old_s.title)[:24]
+            body_search_norm = _normalize_for_match(old_s.full_text)[:32]
+            found_in_new = (
+                (len(title_search_norm) >= 6 and title_search_norm in new_doc_norm)
+                or (len(body_search_norm) >= 16 and body_search_norm in new_doc_norm)
+            )
+            if not found_in_new:
                 aligned_diffs.append({
                     "action": "removed_section",
                     "section_key": key,
@@ -405,7 +450,7 @@ def synthesize_semantic_report_with_llm(
         elif act == "removed_section":
             diff_lines.append(f"【刪除章節】章節: {sec} [{page_info}]\n  舊版正文開頭: {d['old_snippet'][:200]}")
         elif act == "modified":
-            diff_lines.append(f"【章節內容修訂】章節: {sec} [{page_info}]\n  - 舊版: {d['old_snippet'][:180]}\n  + 新版: {d['new_snippet'][:180]}")
+            diff_lines.append(f"【章節內容修訂】章節: {sec} [{page_info}]\n  - 舊版: {d['old_snippet'][:260]}\n  + 新版: {d['new_snippet'][:260]}")
         elif act == "renumbered_or_expanded":
             diff_lines.append(f"【章節編號重組或內容擴充】章節: {sec} [{page_info}]\n  + 新版正文: {d['new_snippet'][:200]}")
 
