@@ -52,7 +52,6 @@ class PageAnalysis:
     changes: list[
         dict
     ]  # [{"type": "added"|"removed"|"modified", "description": "..."}]
-    importance: str  # "low" | "medium" | "high"
 
 
 @dataclass
@@ -419,7 +418,7 @@ def _build_structure_context(candidates: list[dict]) -> str:
             lines.append(f"  Slot {slot:2d}: 舊版第 {bp} 頁 ↔ 新版第 {ap} 頁")
     lines.append(
         "\n⚠️ 注意：若文件中有新增頁（inserted），其後的頁面章節號碼會整體遞移。"
-        "請勿因章節號碼改變（如 5.5.6→5.5.7）就判斷為刪除，"
+        "請勿因章節號碼改變（如 2.1→2.2）就判斷為刪除，"
         "應比對內容是否仍存在於新版中。"
     )
     return "\n".join(lines)
@@ -508,13 +507,16 @@ def _build_prompt(
 - 若圖片與文字差異不一致，以**文字差異為準**，但仍說明圖片目視結果
 - 就算差異看似微小，只要確認存在差異，就必須如實列出，不得略過
 - 【重要過濾優化規則】：
-  1. 對於純粹的「頁碼變更（頁碼數字從 X 變更為 Y）」或「純粹的頁面位移（由於前文增刪導致的排版平移）」，除非該頁伴隨著「文字、金額、日期、規章文字、表格等實質欄位」之實質修改，否則【請完全不要耗費描述算力分析它】。只要它沒有任何實質內容（Content）變更，不論它頁碼如何偏移，請將其 importance 設為 "low"，且【嚴禁】在 changes 列表中生成諸如「頁碼從 X 變更為 Y」、「頁碼從 12 變更為 13」這類純頁碼遞增或排版位移的 changes！請確保 changes 陣列為空 `[]`（這類純重排已由系統在 prefilter 端和 Python 端自動低成本標記好！不需要 LLM 像記流水帳一樣逐頁書寫頁碼變更，避免浪費算力與 Token 空間）。
-  2. 同理，目錄（Table of Contents）中的純頁碼偏移遞移或排版變化，如果只是因為後面章節排版順延導致的「文字目錄頁碼數字改變」，實質上的章節與文字規章並無修改，亦【不需要】輸出 changes！只有在目錄中有「新增了全新章節名稱」或「刪除了某章節」時才需輸出 added 或 removed changes。
+  1. 對於純粹的「頁碼變更（頁碼數字從 X 變更為 Y）」或「純粹的頁面位移（由於前文增刪導致的排版平移）」，除非該頁伴隨「文字、金額、日期、規章文字、表格等實質欄位」之實質修改，否則【請完全不要耗費描述算力分析它】，且【嚴禁】在 changes 列表中生成諸如「頁碼從 X 變更為 Y」、「頁碼從 12 變更為 13」這類純頁碼遞增或排版位移的 changes！請確保 changes 陣列為空 `[]`（這類純重排已由系統在 prefilter 端和 Python 端自動低成本標記好！不需要 LLM 像記流水帳一樣逐頁書寫頁碼變更，避免浪費算力與 Token 空間）。
+  2. 【嚴禁回報任何「頁碼遞移 / 頁碼順延」變更】：
+     - 當前文有新增或刪除章節/頁面時，後續章節在「目錄（Table of Contents）」或文末/各標題對應的頁碼數字會整體順延遞移（例如：「因新增章節導致後續章節頁碼遞移：References 由 25 頁變為 29 頁，Attachment 由 28 頁變為 30 頁，Exhibit 1 由 29 頁變為 31 頁」）。
+     - 【極重要】：使用者「完全不需要」此類頁碼遞移/頁碼順延的排版資訊！這純屬排版自動順延的流水帳，【嚴禁輸出為 changes】！
+     - 只有在目錄中真正「新增了全新章節名稱」或「刪除了某章節」時才需輸出 added 或 removed changes。若僅是章節對應的頁碼數字變動，請一律忽視，將 changes 陣列直接留空 `[]`！
   3. 即：只有在頁面有實質內容（"category": "content"）變動、或存在有重大意涵的管理資訊變動時才需要列出。若是純頁面重排、純頁碼改變且沒有實質文字修改，請直接將此頁的 changes 陣列留空 `[]`！
 
 《微小更動與格式誤差忽略規則（保護條款 - 極重要）》
 - 【嚴禁將無實質意義之微小變更列為新增或修改（忽略不回報）】：
-  1. 拼字或語法修補（例如：replace 修正為 replaced、display 修正為 displays、JOB_REV 變更為 JOB REV）。
+  1. 拼字或語法修補（例如：replace 修正為 replaced、display 修正為 displays 等純拼字或小語法微調）。
   2. 標點符號與英文大小寫更換（例如：半形逗號 `,` 改為全形逗號 `，`；英文句點 `.` 改為中文句號 `。`；單引號改雙引號；或前後多出一些空格）。
   3. 換行/斷行格式變化（例如：同一句長句在舊版因頁寬限制折成兩行，在新版折成三行，或新舊兩版句尾換行符不一致，導致 diff 中出現 `+` 或是 `-` 的片段）。
   4. 這些情況【絕非實質內容新增、更動】，不得視為 added 或 modified！對於此類無實質意義之變更，請【完全忽視且不提】，亦【不可】列入 changes 列表中！
@@ -522,9 +524,9 @@ def _build_prompt(
 
 《章節號碼偏移判斷規則》
 當文件中有新增頁（inserted）或刪除頁（deleted）時，後續章節的編號會整體偏移。
-- 若 before 頁有「5.5.6 OQC」，after 頁有「5.5.7 OQC」，內容相同 → 應判斷為 modified（章節號碼因新增章節而遞移），**不得**判斷為 removed
+- 若 before 頁有「2.1.3 節」，after 頁有「2.1.4 節」，內容相同 → 應判斷為 modified（章節號碼因新增章節而遞移），**不得**判斷為 removed
 - 只有當某段內容在 before 存在，且在整個 after 文件中完全找不到對應內容時，才能判斷為 removed
-- 章節號碼的改變本身屬於 modified（格式/編號調整），重要度通常為 low 或 medium
+- 章節號碼的改變本身屬於 modified（格式/編號調整）
 
 《跨頁位移判斷規則（重要）》
 頁面配對演算法偶爾會因版面差異過大而將「位移的頁面」誤標為 inserted 或 deleted。
@@ -535,9 +537,9 @@ def _build_prompt(
 在對任何「新增頁（inserted）」、「刪除頁（deleted）」或「配對頁中的 added/removed 變更」下結論前，請先執行以下步驟：
 1. 查閱 user 訊息開頭的「全文頁面摘要索引」（B###=舊版各頁摘要，A###=新版各頁摘要）。
 2. 許多所謂刪除或新增可能僅僅是「跨頁溢出」（即上一頁文字流動到了下一頁）。
-3. 【關鍵步驟 - 判斷跨頁與槽位溢出】：對 diff 中每一行以「+」或「-」開頭的段落或章節（如 5.5.6 OQC 檢驗之說明），請優先對照前後相鄰槽位（Slot N-1, Slot N+1）的文字：
+3. 【關鍵步驟 - 判斷跨頁與槽位溢出】：對 diff 中每一行以「+」或「-」開頭的段落或章節，請優先對照前後相鄰槽位（Slot N-1, Slot N+1）的文字：
    - 若段落內容同時在一個槽位被標為 `-` (刪除) 且在相鄰槽位被標為 `+` (新增) → 這代表純粹的跨頁溢出或頁面重排，**禁止**將其判定為實質刪除（removed）或實質新增（added）！
-   - 請將此類項目歸類為 category: "reorder"（描述：因頁面重排、文字流動而溢出至相鄰頁面，無實質改變），重要度設為 low，或直接忽略不提。
+   - 請將此類項目歸類為 category: "reorder"（描述：因頁面重排、文字流動而溢出至相鄰頁面，無實質改變），或直接忽略不提。
 4. 【配對頁中的 added 內容 / 新增頁（非目錄）】：對「配對頁（paired）」中產生的實質新增內容、或是「新增頁（inserted，且該頁內容非目錄）」：搜尋其關鍵文字（章節號碼、段落首句）是否單純因偏移而已出現在舊版索引（B###）中的相鄰頁 → 若是，則該內容極可能是「頁面位移」而非真正的新增。
    - 注意：如果該頁的內容是「目錄（Table of Contents）」，則**絕不**進行此類跨頁位移判定！目錄中出現別的頁面的章節標題是完全正常的，絕不能判定為頁面位移或頁面重排。
 5. 【配對頁中的 removed 內容 / 刪除頁（非目錄）】：同理，對「配對頁（paired）」中的刪除內容或「刪除頁（deleted，非目錄）」：搜尋其關鍵文字是否已出現在新版索引（A###）中 → 若是，極可能是跨頁位移。
@@ -546,34 +548,34 @@ def _build_prompt(
 
 《新增頁（inserted）與刪除頁（deleted）的特殊判定規則（極重要）》
 - 新增頁面/刪除頁面（物理上非配對槽位）：
-  - 【不要與配對頁（paired）混淆】：配對頁（before 與 after 皆有頁碼）才可能有「內容重排/頁碼遞移等 modified/reorder 變更」。
+  - 【不要與配對頁（paired）混淆】：配對頁（before 與 after 皆有頁碼）才可能有「內容重排等 modified/reorder 變更」。
   - 【新增頁面（inserted, before:-）】：該槽位在新版中是物理上新增的頁面，舊版完全不存在。因此，對於新增頁中的所有內容，**必須將其判定為新增（added）**，不可判定為「修改（modified）」或「重排（reorder）」。不論其內容是正文還是目錄的延續，只要其 state 為「新增頁（inserted）」，其產生的變更 type 必須是 `"added"`、category 必須是 `"content"`，絕對不可產生 `"type": "modified"` 或 `"category": "reorder"` 的變更！
   - 【不要因目錄誤判重排】：如果新增頁（inserted）的內容是「目錄（Table of Contents）的延續」，它仍然是物理上新增的頁面！請將其總結為「新增目錄頁面，包含……」，並將變更項目設為 `"type": "added"`，**禁止**因為目錄中的部分章節標題在舊版其他內容頁面出現過，就將整頁或其內容歸類為「頁面重排（reorder）」或「modified」。
   - 【刪除頁（deleted, after:-）】：邏輯同理。對於刪除頁中的所有內容，**必須將其判定為刪除（removed）**，不可判定為「重排（reorder）」或「修改（modified）」。其產生的變更 type 必須是 `"removed"`、category 必須是 `"content"`。
 
 《重排與實質內容變更並存判定規則（極重要）》
-- 即使某個配對槽位（paired）因為文件排版、跨頁位移等原因整體發生了重排（如舊版第 47 頁的內容被移動至新版第 54 頁），你【絕對不能】因為該頁有大量重排的內容，就直接下結論為「純頁面重排、無實質更動」而漏掉裡面的重要細節！
-- 只要在該頁面的文字差異（unified diff）中，看見了任何實質性的新增、刪除或修改（例如在 5.15.5 Advanced Package 規範中：新增了參考文件 / W-333 For 2.5D and 3D Device OSAT Qualification Working Instruction，或者修改了數字、修訂了規格描述），該槽位的重要度就【必須】設為 "high" 或 "medium"，並且寫出具體的實質變動。
+- 即使某個配對槽位（paired）因為文件排版、跨頁位移等原因整體發生了重排（例如舊版內容因排版順延位移至新版不同頁碼），你【絕對不能】因為該頁有大量重排的內容，就直接下結論為「純頁面重排、無實質更動」而漏掉裡面的重要細節！
+- 只要在該頁面的文字差異（unified diff）中，看見了任何實質性的新增、刪除或修改（例如在某章節規範中新增了參考文件、修改了數值或修訂了規格描述），必須寫出具體的實質變動。
 - 對於這類重排與實質變更並存的槽位：
-  1. 在 summary 中清楚、完整指出兩者，例如：「頁面位移與內容修訂，5.15.5 節新增參考文件 W-333。」
+  1. 在 summary 中清楚、完整指出兩者，例如：「頁面位移與內容修訂，第 X 節新增參考文件規範。」
   2. 在 changes 中，你【必須同時】輸出多個變更，不可合併成一條或省略實質變更！
-     - 輸出實質內容變更一條：`{"type": "added"|"modified", "category": "content", "description": "在 5.15.5 規範中新增參考文件 W-333 For 2.5D and 3D Device OSAT Qualification Working Instruction"}`
-     - 輸出編號遞移變更一條：`{"type": "modified", "category": "reorder", "description": "圖表編號因版面順延而由 Table 5-2 更名為 Table 5-3"}`
+     - 輸出實質內容變更一條：`{"type": "added"|"modified", "category": "content", "description": "在規範中新增參考文件說明"}`
+     - 輸出編號遞移變更一條：`{"type": "modified", "category": "reorder", "description": "圖表編號因版面順延而由 Table 2-1 更名為 Table 2-2"}`
 - 頁面整體移位（reorder）與區域性實質內容變更（content）是【並存的，完全不排斥的】！若因為重排而漏掉具體新加入的文件、數值或關鍵條例，將被視為【嚴重漏判】。
 
 《頁面重排舉例》
-- diff 中 '+' 出現「5.2.5 Before the release...」，【舊版鄰頁文字（第 14 頁）】也有「5.2.5 Before the release...」
+- diff 中 '+' 出現某章節段落，若在【舊版鄰頁文字】中亦能找到實質相同段落
   → 這是頁面重排，不能列為 added，應列為 modified（page reflow）或忽略
-- diff 中 '+' 出現「5.17 MTK Mass Production...」，在所有舊版鄰頁文字中都找不到 5.17
+- diff 中 '+' 出現某全新章節段落，在所有舊版鄰頁及全文中都找不到對應內容
   → 這才是真正新增，列為 added
 
 《圖表編號遞移規則》
-文件新增章節或頁面後，Figure/Table 編號會整體遞移（例如 Figure 5-10 → Figure 5-12、Table 5-2 → Table 5-3）。
+文件新增章節或頁面後，Figure/Table 編號會整體遞移（例如 Figure 1-1 → Figure 1-2、Table 2-1 → Table 2-2）。
 判斷方式：
 - 若 diff 中出現 '+Figure X-N' 或 '+Table X-N'，先查【舊版鄰頁文字】是否有相同用途但編號較小的 'Figure X-M' 或 'Table X-M'（M < N）
-- 若欄位結構、欄位名稱（如 AUTOMOTIVE_PRODUCT、OUTLIER_SCREEN 等）或圖表說明文字實質相同，則這只是**編號遞移**，不是新增
+- 若欄位結構、欄位名稱或圖表說明文字實質相同，則這只是**編號遞移**，不是新增
 - 只有當新版圖表的欄位、內容與舊版所有圖表都不相同時，才列為 added
-- 編號遞移本身可列為 modified（描述：Figure 5-10 更名為 Figure 5-12 / Table 5-2 更名為 Table 5-3），importance 為 low
+- 編號遞移本身可列為 modified（描述：Figure 1-1 更名為 Figure 1-2 / Table 2-1 更名為 Table 2-2）
 
 請嚴格依照以下 JSON 格式回傳，不要輸出任何格式說明文字，只輸出 JSON：
 
@@ -581,22 +583,28 @@ def _build_prompt(
   "pages": [
     {
       "slot": <槽位編號，整數>,
-      "importance": "low | medium | high",
       "changes": [
-        {"type": "added",    "category": "content",  "description": "（新增了什麼）"},
-        {"type": "removed",  "category": "content",  "description": "（刪除了什麼）"},
-        {"type": "modified", "category": "content",  "description": "（修改了什麼，從「舊內容」改為「新內容」）"},
-        {"type": "modified", "category": "reorder",  "description": "（頁碼/章節號/圖表編號純粹遞移，內容無實質變更）"},
-        {"type": "modified", "category": "version",  "description": "（文件版本號、發布日期、版權年份等行政資訊變更）"}
+        {"type": "added",    "category": "content",  "description": "（新增了什麼）", "before_quote": "", "after_quote": "（新版 PDF 原文精確片段）"},
+        {"type": "removed",  "category": "content",  "description": "（刪除了什麼）", "before_quote": "（舊版 PDF 原文精確片段）", "after_quote": ""},
+        {"type": "modified", "category": "content",  "description": "（修改了什麼，從「舊內容」改為「新內容」）", "before_quote": "（舊版原文精確片段）", "after_quote": "（新版原文精確片段）"},
+        {"type": "modified", "category": "reorder",  "description": "（章節號碼/圖表編號因增刪順延遞移，內容無實質變更）", "before_quote": "", "after_quote": ""},
+        {"type": "modified", "category": "version",  "description": "（文件版本號、發布日期、版權年份等行政資訊變更）", "before_quote": "（舊版原文精確片段）", "after_quote": "（新版原文精確片段）"}
       ]
     }
   ]
 }
 
+《before_quote / after_quote 欄位規則（用於精準框選標記）》
+- 每筆 change 請盡量填入 `before_quote`（舊版原文）與 `after_quote`（新版原文）：
+  - `added`：`before_quote` 填 `""`，`after_quote` 填新版 PDF 原文精確片段
+  - `removed`：`before_quote` 填舊版 PDF 原文精確片段，`after_quote` 填 `""`
+  - `modified`：兩者皆填對應的舊版／新版原文精確片段
+- 請直接從上方文字差異（unified diff 的 `-` / `+` 行）或頁面原文**逐字複製**（保持原本的語言、大小寫、數字與符號，**不要翻譯或改寫**），長度建議 4~40 字，足以唯一鎖定修改位置即可；若為純圖片/流程圖變更沒有對應文字，留空 `""`。
+
 《category 欄位說明》
 每個 change 項目必須填入以下三種 category 之一：
 - "content"：實質內容新增、刪除或修改（預設值，大多數 change 屬於此類）
-- "reorder"：頁碼偏移、章節號碼遞移（5.5.6→5.5.7）、圖表編號遞移（Figure 5-10→5-12）等純格式/排版變更，內容無實質差異
+- "reorder"：章節號碼遞移（例如 2.1→2.2）、圖表編號遞移（例如 Table 1→Table 2）等純編號格式調整，內容無實質差異。（⚠️ 注意：頁碼數字變動、目錄頁碼順延、頁碼遞移皆非實質更動，嚴禁回報為 reorder 或任何 change，必須直接忽略！）
 - "version"：文件版本號（Rev. No.、Version）、發布日期（Release date、發佈日期）、版權年份（© 20XX）等行政資訊變更
 
 重要度判斷標準：
@@ -658,13 +666,16 @@ def _build_prompt(
     ]
 
 
-def _dump_llm_debug(messages: list[dict], settings: Settings, raw_response: str | None = None) -> Path:
+def _dump_llm_debug(messages: list[dict], settings: Settings, raw_response: str | None = None) -> Path | None:
     """
     將送給 LLM 的 messages 存到 <storage_root>/llm_debug/<timestamp>/，
     圖片另存為 PNG 檔案，JSON 中以相對路徑取代 base64。
     若提供 raw_response，一併存為 response.txt。
-    回傳 dump 目錄路徑。
+    回傳 dump 目錄路徑。若未開啟 dump 設定則直接返回 None。
     """
+    if not getattr(settings, "llm_debug_dump", False):
+        return None
+
     ts = f"{datetime.datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid4().hex[:8]}"
     debug_root = settings.storage_root / "llm_debug" / ts
     debug_root.mkdir(parents=True, exist_ok=True)
@@ -791,7 +802,6 @@ def _parse_llm_response(raw: str, candidates: list[dict]) -> dict:
         parsed.setdefault("pages", []).append(
             {
                 "slot": slot_no,
-                "importance": "medium",
                 "summary": "LLM 未提供此頁分析",
                 "changes": [],
                 "_missing": True,
@@ -816,37 +826,76 @@ def _persist_renders(
     slot_to_changes: dict[int, list[dict]] | None = None,
 ) -> tuple[str, list[dict]]:
     """
-    將 before/after 已渲染的 PNG 複製到永久目錄。
-    若提供 slot_to_changes（LLM changes 清單），則用 page.search_for 標記差異位置。
-    回傳 (render_id, all_slots)。
-    render_id 格式：analyze-{uuid}，掛載在 jobs_root 下。
+    產生高解析度（preview_render_dpi，預設 150 DPI）的預覽 PNG 存入 jobs_root/{render_id}/render/，
+    讓前端以 URL 懶載入清晰圖片（避免把幾十 MB base64 塞進 JSON），
+    並同步以相同 DPI 計算精準文字/視覺差異框座標。
     """
+    from datetime import timedelta
+    from app.services.storage import iso, utc_now, write_json
+
     render_id = f"analyze-{uuid4()}"
-    persistent_root = settings.jobs_root / render_id / "render"
-    (persistent_root / "before").mkdir(parents=True, exist_ok=True)
-    (persistent_root / "after").mkdir(parents=True, exist_ok=True)
+    preview_dpi = int(getattr(settings, "preview_render_dpi", 150))
 
-    for src in before_render_dir.glob("*.png"):
-        shutil.copy2(src, persistent_root / "before" / src.name)
-    for src in after_render_dir.glob("*.png"):
-        shutil.copy2(src, persistent_root / "after" / src.name)
+    job_dir = settings.jobs_root / render_id
+    out_before_dir = job_dir / "render" / "before"
+    out_after_dir = job_dir / "render" / "after"
+    out_before_dir.mkdir(parents=True, exist_ok=True)
+    out_after_dir.mkdir(parents=True, exist_ok=True)
 
+    # 寫入 meta.json 讓既有 cleanup_expired_jobs 排程在保留期滿後自動清理
+    created_at = utc_now()
+    expires_at = created_at + timedelta(hours=settings.retention_hours)
+    write_json(
+        job_dir / "meta.json",
+        {
+            "job_id": render_id,
+            "mode": "analyze_preview",
+            "status": "done",
+            "created_at": iso(created_at),
+            "expires_at": iso(expires_at),
+        },
+    )
+
+    # 渲染高解析度預覽圖（若無 PDF 來源才退回複製 72 DPI 縮圖）
+    used_dpi = float(preview_dpi)
+    if before_pdf is not None and before_pdf.exists():
+        render_pdf_pages(before_pdf, out_before_dir, preview_dpi)
+    else:
+        used_dpi = float(settings.llm_analyze_dpi)
+        for p in before_render_dir.glob("*.png"):
+            shutil.copy2(p, out_before_dir / p.name)
+
+    if after_pdf is not None and after_pdf.exists():
+        render_pdf_pages(after_pdf, out_after_dir, preview_dpi)
+    else:
+        for p in after_render_dir.glob("*.png"):
+            shutil.copy2(p, out_after_dir / p.name)
+
+    api_prefix = settings.api_prefix.rstrip("/")
     all_slots: list[dict] = []
     for entry in sorted(all_pages, key=lambda x: int(x["slot"])):
         bp = entry.get("before_page")
         ap = entry.get("after_page")
+
+        before_png_path = (
+            out_before_dir / f"{int(bp):04d}.png" if bp is not None else None
+        )
+        after_png_path = (
+            out_after_dir / f"{int(ap):04d}.png" if ap is not None else None
+        )
+
         before_image = (
-            f"/static/jobs/{render_id}/render/before/{int(bp):04d}.png"
-            if bp is not None
+            f"{api_prefix}/compare/render/{render_id}/before/{int(bp)}"
+            if before_png_path is not None and before_png_path.exists()
             else None
         )
         after_image = (
-            f"/static/jobs/{render_id}/render/after/{int(ap):04d}.png"
-            if ap is not None
+            f"{api_prefix}/compare/render/{render_id}/after/{int(ap)}"
+            if after_png_path is not None and after_png_path.exists()
             else None
         )
 
-        # 根據 LLM changes 在 PDF 文字層搜尋差異位置（Plan B）
+        # 根據 LLM changes 在 PDF 文字層搜尋差異位置（使用與預覽圖一致的 used_dpi）
         before_text_boxes: list[dict] = []
         after_text_boxes: list[dict] = []
         slot_no = int(entry["slot"])
@@ -860,8 +909,10 @@ def _persist_renders(
                     before_page_index=int(bp) - 1 if bp is not None else -1,
                     after_page_index=int(ap) - 1 if ap is not None else -1,
                     changes=changes,
-                    dpi=float(settings.llm_analyze_dpi),
+                    dpi=used_dpi,
                     state=state,
+                    before_png=before_png_path,
+                    after_png=after_png_path,
                 )
                 before_text_boxes = diff_result["before_boxes"]
                 after_text_boxes = diff_result["after_boxes"]
@@ -888,8 +939,8 @@ def _extract_match_candidates(desc: str) -> list[str]:
     """
     從 description 中提取可以用作比對的特徵片段。
     優先提取：
-    1. 雙引號、單引號、書名號、括號、方括號內的文字，如「僅重新拔插或 Reboot...」、(MT3318)、W-333、LB_Repair_Verification_CheckList.xlsx
-    2. 長度 >= 4 的純英數字與底線條款 (如 OUTLIER_SCREEN, FT1 Yield)
+    1. 雙引號、單引號、書名號、括號、方括號內的文字，如「系統重啟說明」、(DOC-001)、CheckList.xlsx
+    2. 長度 >= 4 的純英數字與底線條款 (如 STATUS_CODE, Test Yield)
     3. 長度 >= 5 的連續中文字段
     """
     import re
@@ -1315,31 +1366,18 @@ def _cross_match_and_correct_changes(
                         change["category"] = "reorder"
                         change["description"] = f"{desc}"
 
-    # 4. 如果一個頁面裡所有的 changes 最終都被修正成了 category="reorder"，則將該頁重要度調降為 Importance = "low"
+    # 4. 如果一個頁面裡所有的 changes 最終都被修正成了 category="reorder"，則修飾 summary
     for page in merged_pages:
         changes = page.get("changes", [])
         if not changes:
             continue
         all_reorder = all(c.get("category") == "reorder" for c in changes)
         if all_reorder:
-            page["importance"] = "low"
             old_summary = page.get("summary", "")
             if any(kw in old_summary for kw in ["新增", "刪除", "移除", "added", "removed"]):
                 bp = page.get("before_page")
                 ap = page.get("after_page")
                 page["summary"] = f"跨頁文字與段落位移（舊版第 {bp} 頁 ↔ 新版第 {ap} 頁，內容無實質修改）"
-
-    # 5. 強固特定章節細節修正（使用者特別提示修正項目：將 L/B 維修監控中的 5.12.24 變更為實際正確的 1.12.24.2）
-    for page in merged_pages:
-        for change in page.get("changes", []):
-            desc = change.get("description", "")
-            if "5.12.24" in desc and "L/B" in desc:
-                change["description"] = desc.replace("5.12.24", "1.12.24.2")
-        
-        # summary 也同步修正
-        s = page.get("summary", "")
-        if "5.12.24" in s and "L/B" in s:
-            page["summary"] = s.replace("5.12.24", "1.12.24.2")
 
     return merged_pages
 
@@ -1446,8 +1484,8 @@ def _deduplicate_cross_slot_reflows(merged_pages: list[dict]) -> list[dict]:
                 rem_item["change"]["description"] = f"{rem_item['desc']}"
                 break
 
-    # 3. 重新校準所有頁面的 Importance 與 Summary
-    # 如果一個頁面裡所有的 changes 都被標記成了 category="reorder"，則調降為 Importance = "low"
+    # 3. 重新校準所有頁面的 Summary
+    # 如果一個頁面裡所有的 changes 都被標記成了 category="reorder"，則修飾 Summary
     for page in merged_pages:
         changes = page.get("changes", [])
         if not changes:
@@ -1455,7 +1493,6 @@ def _deduplicate_cross_slot_reflows(merged_pages: list[dict]) -> list[dict]:
         
         all_reorder = all(c.get("category") == "reorder" for c in changes)
         if all_reorder:
-            page["importance"] = "low"
             # 重新修飾 summary，避免 LLM 的「新增/刪除」字眼殘留
             old_summary = page.get("summary", "")
             if any(kw in old_summary for kw in ["新增", "刪除", "移除", "added", "removed"]):
@@ -1486,7 +1523,7 @@ def _generate_overall_summary(pages_results: list[dict], settings: Settings) -> 
     prompt = [
         {
             "role": "system",
-            "content": "你是一位專業的文件審查助手，請將以下各頁面的修改內容摘要，用繁體中文總結成一句簡短、流暢、不含 markdown 標記的「整份文件主要變更摘要」（約30-50字，例如：本次修訂主要新增了 5.15.5 Advanced Package 參考文件、調整了部分 LHS general 規範及目錄排版）。",
+            "content": "你是一位專業的文件審查助手，請將以下各頁面的修改內容摘要，用繁體中文總結成一句簡短、流暢、不含 markdown 標記的「整份文件主要變更摘要」（約30-50字，例如：本次修訂主要新增了部分章節參考文件、調整了作業規範條款及目錄排版）。",
         },
         {"role": "user", "content": f"各頁面變更如下：\n{combined_texts}\n\n請直接給出總結："},
     ]
@@ -1494,6 +1531,62 @@ def _generate_overall_summary(pages_results: list[dict], settings: Settings) -> 
         return _call_llm(prompt, settings).strip()
     except Exception:
         return "本次對照包含多處頁面重排、條款新增及格式微調。"
+
+
+def _is_page_shift_or_pure_page_change(change: dict) -> bool:
+    """
+    判斷某個變更是否純粹是因增刪頁面導致的頁碼遞移、目錄頁碼順延或單純頁碼變更流水帳。
+    例如：
+    - 「因新增章節導致後續章節頁碼遞移：References 由 25 頁變為 29 頁，Attachment 由 28 頁變為 30 頁...」
+    - 「頁碼由 15 變更為 16」
+    - 「References 由 25 頁變為 29 頁」
+    - 「目錄頁碼順延」
+    - reorder 類別中僅描述頁碼數字變更
+    此類資訊使用者不需要，應徹底過濾。
+    """
+    import re
+    desc = change.get("description", "").strip()
+    category = change.get("category", "")
+
+    if not desc:
+        return True
+
+    # 1. 完整匹配常見單純頁碼變更或重排詞
+    if desc in ["頁碼變更", "頁面重排", "純頁碼改變", "頁碼遞移", "頁碼偏移", "目錄頁碼順延", "頁碼調整"]:
+        return True
+
+    # 2. 含有明確的頁碼順延/遞移關鍵詞彙
+    shift_keywords = [
+        "頁碼遞移", "頁碼順延", "頁碼偏移", "頁碼平移", "後續章節頁碼", "章節頁碼", "目錄頁碼"
+    ]
+    if any(kw in desc for kw in shift_keywords):
+        return True
+
+    # 3. 匹配描述中出現章節或項目頁碼順延（例如：「References 由 25 頁變為 29 頁」、「由 12 頁改為 13 頁」）
+    if re.search(r"(?:從|由)?\s*\d+\s*頁\s*(?:變更為|移至|位移至|移動至|變為|改為|調整為|遞移至|到)\s*\d+\s*頁", desc):
+        return True
+
+    # 4. 匹配「由第 X 頁...至第 Y 頁」
+    if re.search(r"(?:從|由)?\s*第\s*\d+\s*頁\s*(?:變更為|移至|位移至|移動至|變為|改為|調整為|遞移至|到)\s*第\s*\d+\s*頁", desc):
+        return True
+
+    # 5. 匹配「頁碼由/從 X 變更為 Y」
+    if re.search(r"頁碼\s*(?:從|由)?\s*\d+\s*(?:變更為|移至|位移至|移動至|變為|改為|調整為|遞移至|到)\s*\d+", desc):
+        return True
+
+    # 6. 單純的頁碼/槽位流水帳（例如：「12 變更為 13」、「頁碼從 1 變更為 2」）
+    pure_page_pattern = re.compile(
+        r"^(頁碼|頁面|槽位)?\s*(從|由)?\s*\d+\s*(變更為|移至|位移至|移動至|變為|到)\s*\d+\s*(\(頁面重排\))?$",
+        re.IGNORECASE
+    )
+    if pure_page_pattern.match(desc):
+        return True
+
+    # 7. category == "reorder" 且描述主要是關於頁碼/頁數
+    if category == "reorder" and ("頁碼" in desc or re.search(r"\d+\s*頁", desc)):
+        return True
+
+    return False
 
 
 def build_analyze_report(
@@ -1589,11 +1682,8 @@ def build_analyze_report(
             ap = cand.get("after_page")
             text_diff_val = cand.get("text_diff", 0.0)
 
-            # 強制讓 Slot 16（包含 Figure 5-2, Figure 5-17, Table 5-6 的對照頁）進入 LLM
             is_high_conf_reflow = False
-            if int(cand.get("slot", -1)) == 16:
-                is_high_conf_reflow = False
-            elif state == "paired" and bp is not None and ap is not None:
+            if state == "paired" and bp is not None and ap is not None:
                 offset = abs(int(ap) - int(bp))
                 # 1. 內容幾乎完全相同（可能伴隨任何不等的頁碼平移，例如: 12->23）
                 if text_diff_val < 0.01:
@@ -1675,7 +1765,6 @@ def build_analyze_report(
                     for c in batch_cands:
                         err_pages.append({
                             "slot": int(c["slot"]),
-                            "importance": "high",
                             "summary": f"該插槽在分批 [Batch] 分析中呼叫失敗: {e}",
                             "changes": [],
                             "_error": True,
@@ -1722,7 +1811,6 @@ def build_analyze_report(
                         "image_diff": candidate.get("image_diff", 0.0),
                         "text_diff": candidate.get("text_diff", 0.0),
                         "reason": candidate.get("reason", ""),
-                        "importance": "low",
                         "summary": reflow_summary,
                         "changes": [],
                     }
@@ -1730,7 +1818,6 @@ def build_analyze_report(
             else:
                 llm_page = slot_to_llm.get(slot_no, {})
                 state = candidate["state"]
-                importance = llm_page.get("importance", "medium")
                 summary = llm_page.get("summary", "").strip()
                 changes = llm_page.get("changes", [])
 
@@ -1748,7 +1835,9 @@ def build_analyze_report(
                         fixed_changes.append({
                             "type": "added",
                             "category": "content",
-                            "description": desc or "新增頁面內容"
+                            "description": desc or "新增頁面內容",
+                            "before_quote": "",
+                            "after_quote": change.get("after_quote", "") or change.get("before_quote", ""),
                         })
                     if not fixed_changes:
                         fixed_changes.append({
@@ -1771,7 +1860,9 @@ def build_analyze_report(
                         fixed_changes.append({
                             "type": "removed",
                             "category": "content",
-                            "description": desc or "刪除舊版頁面內容"
+                            "description": desc or "刪除舊版頁面內容",
+                            "before_quote": change.get("before_quote", "") or change.get("after_quote", ""),
+                            "after_quote": "",
                         })
                     if not fixed_changes:
                         fixed_changes.append({
@@ -1793,7 +1884,6 @@ def build_analyze_report(
                         "image_diff": candidate.get("image_diff", 0.0),
                         "text_diff": candidate.get("text_diff", 0.0),
                         "reason": candidate.get("reason", ""),
-                        "importance": importance,
                         "summary": summary,
                         "changes": changes,
                     }
@@ -1806,21 +1896,20 @@ def build_analyze_report(
         # 進行全文跨頁文字實體對照二檢二次校正（防範 H200 分批分析下的虛假新增/刪除）
         merged_pages = _cross_match_and_correct_changes(merged_pages, before_texts, after_texts)
 
-        # 這裡過濾掉單純的頁碼流水帳（description 僅含有頁碼/頁面/Slot 變更等，無實質業務字詞）
-        import re
-        pure_page_pattern = re.compile(
-            r"^(頁碼|頁面|槽位)?\s*(從|由)?\s*\d+\s*(變更為|移至|位移至|移動至|變為|到)\s*\d+\s*(\(頁面重排\))?$",
-            re.IGNORECASE
-        )
+        # Step 9：過濾掉因新增/刪除章節導致的頁碼遞移、目錄頁碼順延、純頁碼流水帳等無須回報的資訊
         for page in merged_pages:
-            filtered_changes = []
-            for change in page.get("changes", []):
-                desc = change.get("description", "").strip()
-                # 若完全匹配單純頁碼變更的正則，且非 added (多為 modified)，或者是 reorder 類別中只講頁碼，則略過
-                if pure_page_pattern.match(desc) or desc in ["頁碼變更", "頁面重排", "純頁碼改變"]:
-                    continue
-                filtered_changes.append(change)
+            filtered_changes = [
+                c for c in page.get("changes", [])
+                if not _is_page_shift_or_pure_page_change(c)
+            ]
             page["changes"] = filtered_changes
+            if not filtered_changes:
+                # 若該頁過濾後無實質變更，清理 summary 避免殘留頁碼遞移等描述
+                if any(kw in page.get("summary", "") for kw in ["頁碼", "遞移", "順延", "偏移"]):
+                    page["summary"] = "純頁面排版與頁碼順延，無實質文字修改"
+            else:
+                # 已有具體變更條目，清空 summary 避免與 changes 項目重複
+                page["summary"] = ""
 
         # 暫不隱藏，所有 type/category（包含 reorder、version）均完整傳給前端渲染
         # 建立 slot → changes 對照表，傳給 _persist_renders 做文字搜尋

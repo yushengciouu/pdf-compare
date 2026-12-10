@@ -1,4 +1,5 @@
 import json
+import logging
 import shutil
 import tempfile
 from datetime import datetime
@@ -6,6 +7,7 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 
 from app.core.config import Settings, get_settings
 from app.models.schemas import (
@@ -14,6 +16,7 @@ from app.models.schemas import (
     CompareMode,
     ComparePageResponse,
     CompareStatusResponse,
+    TextCompareResponse,
 )
 from app.services.storage import (
     cleanup_expired_jobs,
@@ -24,7 +27,11 @@ from app.services.storage import (
 )
 from app.services.llm_analyze import build_analyze_report
 from app.services.prefilter import Thresholds
+from app.services.html_report import generate_html_report, save_html_report
+from app.services.text_compare import generate_text_diff_html_report, run_pure_text_compare
 from app.workers.tasks import run_compare_job
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/compare", tags=["compare"])
 
@@ -93,7 +100,7 @@ async def run_llm_analyze(
     2. 執行 prefilter，找出差異候選頁
     3. 對每個候選頁附上 before/after 截圖 + 文字 diff
     4. 一次送入 vLLM（Gemma4）進行分析
-    5. 回傳結構化 JSON，每頁含：importance / summary / changes
+    5. 回傳結構化 JSON，每頁含：summary / changes
 
     注意：此端點會直接呼叫 LLM，需要 LLM 服務可用，且耗時較長。
     """
@@ -121,11 +128,113 @@ async def run_llm_analyze(
         )
 
         result = build_analyze_report(before_path, after_path, settings, thresholds)
+
+        # 產生獨立 HTML 分析報告並自動存入 log/ 資料夾
+        try:
+            report_html = generate_html_report(
+                before_filename=before.filename or "before.pdf",
+                after_filename=after.filename or "after.pdf",
+                report_data=result,
+                model_name=selected_model,
+                settings=settings,
+            )
+            report_filename, _ = save_html_report(settings, report_html)
+            result["report_html"] = report_html
+            result["report_filename"] = report_filename
+        except Exception as e:
+            logger.error("Failed to generate or save HTML report: %s", e)
+
         return AnalyzeResponse.model_validate(result)
     except RuntimeError as e:
         raise HTTPException(status_code=502, detail=str(e))
     finally:
         shutil.rmtree(temp_dir, ignore_errors=True)
+
+
+@router.post("/text-analyze", response_model=TextCompareResponse)
+async def run_pure_text_analyze(
+    before: Annotated[UploadFile, File(...)],
+    after: Annotated[UploadFile, File(...)],
+    model: Annotated[str | None, Form()] = None,
+    settings: Settings = Depends(get_settings),
+) -> TextCompareResponse:
+    """
+    純文字極速比對與 LLM 總結端點。
+    1. 逐頁提取結構化段落，不受跨頁排版位移影響
+    2. 執行連續段落 diff，精確抓出新增/刪除/修改
+    3. 呼叫輕量純文字 LLM 產出整體摘要與重點修訂要點
+    4. 產生獨立 HTML 報告並儲存至 log/ 資料夾
+    """
+    _validate_pdf(before)
+    _validate_pdf(after)
+
+    selected_model = model.strip() if model else settings.llm_model
+    if not selected_model:
+        raise HTTPException(status_code=400, detail="未選擇 LLM 模型")
+    settings = settings.model_copy(update={"llm_model": selected_model})
+
+    temp_dir = Path(tempfile.mkdtemp(prefix="pdf-text-analyze-upload-"))
+    try:
+        max_bytes = settings.max_pdf_mb * 1024 * 1024
+        before_path = temp_dir / "before.pdf"
+        after_path = temp_dir / "after.pdf"
+        await _save_upload(before, before_path, max_bytes)
+        await _save_upload(after, after_path, max_bytes)
+
+        result = run_pure_text_compare(before_path, after_path, settings)
+        result["before_filename"] = before.filename or "before.pdf"
+        result["after_filename"] = after.filename or "after.pdf"
+
+        # 產生獨立 HTML 分析報告並自動存入 log/ 資料夾
+        try:
+            report_html = generate_text_diff_html_report(
+                before_filename=result["before_filename"],
+                after_filename=result["after_filename"],
+                report_data=result,
+                model_name=selected_model,
+            )
+            report_filename, _ = save_html_report(settings, report_html)
+            result["report_html"] = report_html
+            result["report_filename"] = report_filename
+        except Exception as e:
+            logger.error("Failed to generate or save text HTML report: %s", e)
+
+        return TextCompareResponse.model_validate(result)
+    except RuntimeError as e:
+        raise HTTPException(status_code=502, detail=str(e))
+    finally:
+        shutil.rmtree(temp_dir, ignore_errors=True)
+
+
+
+@router.get("/render/{render_id}/{side}/{page_no}")
+def get_analyze_preview_image(
+    render_id: str,
+    side: str,
+    page_no: int,
+    settings: Settings = Depends(get_settings),
+):
+    """提供 LLM 分析高解析度（150 DPI）預覽頁面 PNG，支援瀏覽器快取與懶載入。"""
+    if (
+        not render_id.startswith("analyze-")
+        or "/" in render_id
+        or "\\" in render_id
+        or ".." in render_id
+    ):
+        raise HTTPException(status_code=400, detail="無效的 render_id")
+    if side not in ("before", "after"):
+        raise HTTPException(status_code=400, detail="無效的側別參數")
+    if page_no < 1:
+        raise HTTPException(status_code=400, detail="無效的頁碼")
+
+    img_path = settings.jobs_root / render_id / "render" / side / f"{page_no:04d}.png"
+    if not img_path.exists():
+        raise HTTPException(status_code=404, detail="找不到預覽圖片")
+    return FileResponse(
+        img_path,
+        media_type="image/png",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
 
 
 @router.get("/{job_id}", response_model=CompareStatusResponse)

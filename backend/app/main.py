@@ -9,6 +9,7 @@ from pathlib import Path
 from app.api.compare import router as compare_router
 from app.core.config import get_settings
 from app.services.storage import cleanup_expired_jobs, cleanup_llm_debug, load_meta, save_meta
+from app.services.html_report import cleanup_expired_reports
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +48,10 @@ async def _periodic_cleanup(settings) -> None:
                 cleanup_llm_debug(settings)
             except Exception as e:
                 logger.error("cleanup_llm_debug error: %s", e)
+            try:
+                cleanup_expired_reports(settings)
+            except Exception as e:
+                logger.error("cleanup_expired_reports error: %s", e)
             hours_since_llm_cleanup = 0
 
 
@@ -54,6 +59,10 @@ async def _periodic_cleanup(settings) -> None:
 async def lifespan(app: FastAPI):
     _settings = get_settings()
     _recover_stuck_jobs(_settings)
+    try:
+        cleanup_expired_reports(_settings)
+    except Exception as e:
+        logger.error("Startup cleanup_expired_reports error: %s", e)
     cleanup_task = asyncio.create_task(_periodic_cleanup(_settings))
     yield
     cleanup_task.cancel()
@@ -68,17 +77,15 @@ settings = get_settings()
 app = FastAPI(title=settings.app_name, lifespan=lifespan)
 app.include_router(compare_router, prefix=settings.api_prefix)
 
-settings.jobs_root.mkdir(parents=True, exist_ok=True)
-app.mount("/static/jobs", StaticFiles(directory=settings.jobs_root), name="jobs-static")
-
 frontend_dir = None
 if settings.frontend_dir is not None:
     frontend_dir = Path(settings.frontend_dir)
 else:
     candidates = [
-        settings.storage_root.parent.parent / "frontend",
+        Path(__file__).resolve().parents[2] / "frontend",
+        Path.cwd() / "frontend",
         Path.cwd().parent / "frontend",
-        Path(__file__).resolve().parents[3] / "frontend",
+        Path("/frontend"),
     ]
     for candidate in candidates:
         if candidate.exists():

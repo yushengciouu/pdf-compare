@@ -89,7 +89,7 @@
       }
       .top-grid {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 220px;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 260px;
         gap: 14px;
         margin-top: 24px;
       }
@@ -346,29 +346,6 @@
         width: auto;
       }
       .jump-preview-btn:hover { background: #2563eb; }
-      .importance-badge {
-        display: inline-block;
-        padding: 2px 9px;
-        border-radius: 999px;
-        font-size: 11px;
-        font-weight: 700;
-        border: 1px solid transparent;
-      }
-      .importance-badge.high {
-        background: #fef2f2;
-        color: #991b1b;
-        border-color: #fca5a5;
-      }
-      .importance-badge.medium {
-        background: #fffbeb;
-        color: #92400e;
-        border-color: #fcd34d;
-      }
-      .importance-badge.low {
-        background: #f0fdf4;
-        color: #166534;
-        border-color: #86efac;
-      }
       .analyze-summary-text {
         color: #3d3355;
         margin-bottom: 6px;
@@ -424,48 +401,123 @@
         width: calc(100% + 20px);
         margin-left: -10px;
       }
-      .analyze-browser-pane {
+      .analyze-browser-scroll {
         position: relative;
-        background: #f8f7f3;
+        background: #f3f1ec;
         border: 1px solid #d7d2ca;
-        border-radius: 5px;
-        height: clamp(600px, 72vh, 760px);
-        overflow-y: auto;
-        padding: 8px;
+        border-radius: 6px;
+        height: clamp(620px, 76vh, 840px);
+        overflow: auto;
+        padding: 0 12px 14px;
       }
-      .analyze-browser-pane::-webkit-scrollbar {
-        width: 8px;
+      .analyze-browser-scroll::-webkit-scrollbar {
+        width: 9px;
+        height: 9px;
       }
-      .analyze-browser-pane::-webkit-scrollbar-track {
+      .analyze-browser-scroll::-webkit-scrollbar-track {
         background: transparent;
       }
-      .analyze-browser-pane::-webkit-scrollbar-thumb {
+      .analyze-browser-scroll::-webkit-scrollbar-thumb {
         background: #b9c5d2;
         border-radius: 999px;
       }
-      #analyzeBrowserBefore {
-        scrollbar-width: none;
+      .browser-zoom-canvas {
+        width: 100%;
+        min-width: 100%;
+        transition: width 0.12s ease;
       }
-      #analyzeBrowserBefore::-webkit-scrollbar {
-        display: none;
-      }
-      .analyze-browser-pane h4 {
-        margin: -8px -8px 8px;
-        font-size: 13px;
-        color: var(--accent-dark);
+      .slot-row-header {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 12px;
         position: sticky;
-        top: -8px;
-        background: #f8f7f3;
-        padding: 8px 8px 6px;
-        border-bottom: 1px solid #e3e8f0;
-        z-index: 1;
+        top: 0;
+        z-index: 4;
+        background: #f3f1ec;
+        padding: 10px 0 8px;
+        border-bottom: 1px solid #dcd6cc;
+        margin-bottom: 10px;
+      }
+      .slot-row-header > div {
+        font-size: 13px;
+        font-weight: 800;
+        color: var(--accent-dark);
+        padding: 0 4px;
+      }
+      .slot-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 12px;
+        align-items: stretch;
+        margin-bottom: 12px;
+        border-radius: 8px;
+        transition: outline 0.2s ease;
+      }
+      .slot-row.slot-hidden {
+        display: none !important;
+      }
+      .slot-row.slot-row-active {
+        outline: 2.5px solid #3b82f6;
+        outline-offset: 2px;
+      }
+      .zoom-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        background: #fff;
+        border: 1px solid #cbd5e1;
+        border-radius: 4px;
+        padding: 1px 4px;
+      }
+      .zoom-btn {
+        width: 24px;
+        min-width: 0;
+        min-height: 24px;
+        padding: 0;
+        border: none;
+        background: transparent;
+        color: #334155;
+        font-size: 14px;
+        font-weight: 800;
+        cursor: pointer;
+        border-radius: 3px;
+        box-shadow: none;
+      }
+      .zoom-btn:hover {
+        background: #eff6ff;
+        color: var(--accent);
+      }
+      .zoom-label {
+        font-size: 11px;
+        font-weight: 700;
+        color: #334155;
+        min-width: 38px;
+        text-align: center;
+        cursor: pointer;
+        user-select: none;
       }
       .analyze-page-card {
+        display: flex;
+        flex-direction: column;
         border: 1px solid #d5ddeb;
         background: #fff;
         border-radius: 8px;
-        margin-bottom: 8px;
-        padding: 6px;
+        padding: 8px;
+        box-sizing: border-box;
+      }
+      .placeholder {
+        flex: 1;
+        width: 100%;
+        min-height: 220px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #f8fafc;
+        color: #94a3b8;
+        border: 2px dashed #cbd5e1;
+        border-radius: 6px;
+        font-size: 13px;
+        box-sizing: border-box;
       }
       .analyze-page-head {
         display: flex;
@@ -481,10 +533,9 @@
       }
       .diff-img-wrap img {
         width: 100%;
+        height: auto;
         display: block;
         border-radius: 6px;
-        aspect-ratio: 3/4;
-        object-fit: contain;
         background: #eef0f4;
       }
       .diff-svg-overlay {
@@ -497,7 +548,32 @@
       }
       .diff-svg-overlay rect {
         pointer-events: all;
-        cursor: default;
+        cursor: pointer;
+        transition: filter 0.15s ease, stroke-width 0.15s ease;
+      }
+      .diff-svg-overlay rect:hover {
+        filter: brightness(0.92);
+        stroke-width: 2.5;
+      }
+      @keyframes diffBoxPulse {
+        0%, 100% { stroke-width: 3.5; filter: drop-shadow(0 0 4px rgba(37, 99, 235, 0.85)); }
+        50% { stroke-width: 5.5; filter: drop-shadow(0 0 8px rgba(37, 99, 235, 1)); }
+      }
+      .diff-svg-overlay rect.diff-box-active {
+        animation: diffBoxPulse 0.7s ease-in-out 3;
+        stroke: #2563eb !important;
+      }
+      .analyze-changes li {
+        cursor: pointer;
+        border-radius: 4px;
+        transition: background-color 0.15s ease, outline 0.15s ease;
+      }
+      .analyze-changes li:hover {
+        background-color: rgba(37, 99, 235, 0.08);
+      }
+      .analyze-changes li.change-item-active {
+        background-color: rgba(37, 99, 235, 0.16);
+        outline: 1.5px solid #2563eb;
       }
 
       @media (max-width: 900px) {
@@ -535,21 +611,25 @@
         position: fixed;
         right: 24px;
         bottom: 24px;
-        width: 48px;
-        height: 48px;
+        width: 44px;
+        height: 44px;
+        min-width: 0;
+        min-height: 0;
+        padding: 0;
         border-radius: 50%;
-        background: var(--accent); /* 使用原本定義的藍色主題色 */
+        background: rgba(23, 105, 168, 0.92);
         color: #ffffff;
         display: flex;
         align-items: center;
         justify-content: center;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        box-shadow: 0 6px 18px rgba(16, 61, 98, 0.25);
+        backdrop-filter: blur(6px);
         cursor: pointer;
         z-index: 1000;
         opacity: 0;
         visibility: hidden;
-        transition: opacity 0.3s ease, visibility 0.3s ease, transform 0.2s ease;
-        border: none;
+        transition: opacity 0.25s ease, visibility 0.25s ease, transform 0.2s ease, background 0.2s ease;
+        border: 1px solid rgba(255, 255, 255, 0.25);
         outline: none;
       }
 
@@ -564,6 +644,373 @@
         transform: translateY(-4px);
         background: #06509b; /* 稍微深一點的藍色色調 */
       }
+
+      /* 純文字極速比對相關樣式 */
+      .btn-text-analyze {
+        background: #0284c7 !important;
+        box-shadow: 0 8px 16px rgba(2, 132, 199, 0.2) !important;
+      }
+      .btn-text-analyze:hover:not(:disabled) {
+        background: #0369a1 !important;
+        box-shadow: 0 10px 20px rgba(2, 132, 199, 0.28) !important;
+      }
+      .text-stat-card {
+        background: #fff;
+        border: 1px solid #ded9d0;
+        border-radius: 6px;
+        padding: 12px;
+        text-align: center;
+      }
+      .text-stat-val {
+        font-size: 22px;
+        font-weight: 700;
+        margin-bottom: 2px;
+      }
+      .text-stat-lbl {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .text-diff-card {
+        background: #fff;
+        border: 1px solid #ded9d0;
+        border-radius: 6px;
+        padding: 16px;
+        margin-bottom: 12px;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.02);
+      }
+      .text-diff-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 10px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid #f1f5f9;
+        font-size: 13px;
+        flex-wrap: wrap;
+      }
+      .text-tag {
+        font-size: 11px;
+        font-weight: 700;
+        padding: 2px 7px;
+        border-radius: 4px;
+      }
+      .text-tag-modified { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
+      .text-tag-added { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
+      .text-tag-removed { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
+      .text-page-meta {
+        font-size: 12px;
+        color: var(--muted);
+        font-weight: 600;
+      }
+      .text-sec-badge {
+        background: #f1f5f9;
+        color: #475569;
+        font-size: 11px;
+        padding: 2px 6px;
+        border-radius: 4px;
+      }
+      .text-diff-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      .text-diff-pane {
+        padding: 10px 12px;
+        border-radius: 5px;
+        font-size: 13px;
+        line-height: 1.6;
+      }
+      .text-diff-before {
+        background: #fff5f5;
+        border: 1px solid #fed7d7;
+        color: #9b2c2c;
+      }
+      .text-diff-after {
+        background: #f0fff4;
+        border: 1px solid #c6f6d5;
+        color: #22543d;
+      }
+      .text-diff-label {
+        font-size: 10px;
+        font-weight: 800;
+        text-transform: uppercase;
+        margin-bottom: 4px;
+        opacity: 0.7;
+      }
+      @media (max-width: 700px) {
+        .text-diff-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      /* 拖曳上傳與交換按鈕 */
+      .drop-zone {
+        transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+      }
+      .drop-zone.drag-over {
+        border-color: var(--accent) !important;
+        background: var(--accent-soft) !important;
+        box-shadow: 0 0 0 3px rgba(23, 105, 168, 0.18) !important;
+      }
+      .drop-hint {
+        font-size: 11px;
+        color: #8b95a5;
+        margin-top: 4px;
+      }
+      .swap-btn {
+        background: #f8f6f1 !important;
+        color: var(--accent-dark) !important;
+        border: 1px solid #d5cfc4 !important;
+        font-size: 12px !important;
+        font-weight: 700;
+        min-height: 32px !important;
+        padding: 4px 10px !important;
+        cursor: pointer;
+        box-shadow: none !important;
+      }
+      .swap-btn:hover {
+        background: var(--accent-soft) !important;
+        border-color: var(--accent) !important;
+      }
+
+      /* 圖文分析篩選工具列 */
+      .filter-bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin: 10px 0 12px;
+        padding: 10px 12px;
+        background: #faf8f4;
+        border: 1px solid #e4dfd7;
+        border-radius: 6px;
+      }
+      .filter-pill {
+        width: auto;
+        min-width: 0;
+        min-height: 30px;
+        padding: 4px 12px;
+        font-size: 12px;
+        font-weight: 700;
+        border-radius: 999px;
+        border: 1px solid #d5cfc4;
+        background: #fff;
+        color: #475569;
+        cursor: pointer;
+        box-shadow: none;
+      }
+      .filter-pill:hover {
+        border-color: var(--accent);
+        color: var(--accent-dark);
+      }
+      .filter-pill.active {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+      }
+      .search-input {
+        width: 210px;
+        min-height: 30px;
+        padding: 4px 10px;
+        font-size: 12px;
+        border-radius: 999px;
+        border: 1px solid #d5cfc4;
+        background: #fff;
+        margin-left: auto;
+      }
+
+      /* 預覽區工具列與圖例 */
+      .browser-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin: 10px 0 12px;
+        padding: 10px 14px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 6px;
+      }
+      .browser-toolbar-group {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .tb-btn {
+        width: auto;
+        min-width: 0;
+        min-height: 30px;
+        padding: 4px 11px;
+        font-size: 12px;
+        font-weight: 600;
+        border-radius: 4px;
+        border: 1px solid #cbd5e1;
+        background: #fff;
+        color: #334155;
+        cursor: pointer;
+        box-shadow: none;
+      }
+      .tb-btn:hover {
+        background: #eff6ff;
+        border-color: #93c5fd;
+      }
+      .tb-btn.active {
+        background: #1769a8;
+        border-color: #1769a8;
+        color: #fff;
+      }
+      .legend-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 12px;
+        color: #475569;
+        flex-wrap: wrap;
+      }
+      .legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .legend-swatch {
+        width: 12px;
+        height: 12px;
+        border-radius: 2px;
+        display: inline-block;
+      }
+      .analyze-browser.hide-boxes .diff-svg-overlay {
+        display: none !important;
+      }
+      .analyze-page-card.slot-hidden {
+        display: none !important;
+      }
+
+      /* 並排審閱模式（大螢幕左清單右預覽） */
+      .analyze-workspace.split-mode {
+        display: grid;
+        grid-template-columns: 400px minmax(0, 1fr);
+        gap: 18px;
+        align-items: start;
+      }
+      .analyze-workspace.split-mode .analyze-list {
+        max-height: 78vh;
+        overflow-y: auto;
+        padding-right: 4px;
+        position: sticky;
+        top: 12px;
+      }
+      .analyze-workspace.split-mode .analyze-browser {
+        margin-top: 0;
+      }
+      .analyze-workspace.split-mode .analyze-browser-grid {
+        width: 100%;
+        margin-left: 0;
+      }
+      @media (max-width: 1200px) {
+        .analyze-workspace.split-mode {
+          grid-template-columns: 1fr;
+        }
+        .analyze-workspace.split-mode .analyze-list {
+          max-height: none;
+          position: static;
+        }
+      }
+
+      /* 圖片放大檢視按鈕與 Lightbox */
+      .img-zoom-btn {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        width: auto;
+        min-width: 0;
+        min-height: 26px;
+        padding: 3px 8px;
+        font-size: 11px;
+        font-weight: 700;
+        border-radius: 4px;
+        border: 1px solid rgba(15, 23, 42, 0.2);
+        background: rgba(255, 255, 255, 0.92);
+        color: #1e293b;
+        cursor: pointer;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+        opacity: 0;
+        transition: opacity 0.15s ease;
+        z-index: 3;
+      }
+      .diff-img-wrap:hover .img-zoom-btn {
+        opacity: 1;
+      }
+      .lightbox-modal {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.82);
+        z-index: 2000;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+      }
+      .lightbox-modal.open {
+        display: flex;
+      }
+      .lightbox-content {
+        position: relative;
+        max-width: 92vw;
+        max-height: 92vh;
+        background: #fff;
+        border-radius: 8px;
+        padding: 12px;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .lightbox-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 13px;
+        font-weight: 700;
+        color: #1e293b;
+      }
+      .lightbox-close {
+        width: auto;
+        min-width: 0;
+        min-height: 28px;
+        padding: 4px 12px;
+        font-size: 12px;
+        border: 1px solid #cbd5e1;
+        border-radius: 4px;
+        background: #f8fafc;
+        color: #334155;
+        cursor: pointer;
+        box-shadow: none;
+      }
+      .lightbox-stage {
+        overflow: auto;
+        max-height: 82vh;
+      }
+      .lightbox-stage .diff-img-wrap {
+        width: min(82vw, 980px);
+      }
+
+      /* 純文字行內差異高亮 */
+      mark.diff-del {
+        background: #fecaca;
+        color: #7f1d1d;
+        padding: 0 2px;
+        border-radius: 2px;
+        text-decoration: line-through;
+      }
+      mark.diff-ins {
+        background: #bbf7d0;
+        color: #14532d;
+        padding: 0 2px;
+        border-radius: 2px;
+        font-weight: 600;
+      }
     </style>
   </head>
   <body>
@@ -576,27 +1023,39 @@
         </div>
 
         <div class="top-grid">
-          <div>
+          <div id="beforeDropZone" class="drop-zone">
             <label for="before">舊版 PDF</label>
             <input id="before" type="file" accept="application/pdf" />
             <div id="beforeMeta" class="file-meta">尚未選擇檔案</div>
+            <div class="drop-hint">可直接拖曳 PDF 至此處</div>
           </div>
-          <div>
+          <div id="afterDropZone" class="drop-zone">
             <label for="after">新版 PDF</label>
             <input id="after" type="file" accept="application/pdf" />
             <div id="afterMeta" class="file-meta">尚未選擇檔案</div>
+            <div class="drop-hint">可直接拖曳 PDF 至此處</div>
           </div>
           <div class="action-col">
             <label>&nbsp;</label>
-            <button id="analyzeBtn" type="button" class="btn-analyze">LLM 分析</button>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <button id="analyzeBtn" type="button" class="btn-analyze" title="使用視覺多模態模型進行逐頁圖文對照分析">🖼️ 圖文多模態分析</button>
+              <button id="textAnalyzeBtn" type="button" class="btn-text-analyze" title="抽取純文字進行連續段落比對與 AI 總結，極速完成">⚡ 純文字極速比對</button>
+              <button id="swapFilesBtn" type="button" class="swap-btn" title="將已選擇的舊版與新版 PDF 對調">⇄ 對調舊／新版</button>
+            </div>
           </div>
         </div>
 
         <div class="status" id="status" role="status" aria-live="polite" style="display:none">尚未開始</div>
         <div id="analyzeSection" style="margin-top: 10px; display: none;">
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
-            <button id="hideVersionBtn" type="button" style="background:#475569;min-width:0;width:auto;padding:6px 14px;font-size:13px;" onclick="toggleHideVersion()">隱藏版本號變更</button>
+          <div class="filter-bar">
+            <button type="button" class="filter-pill active" data-type-filter="all" onclick="setTypeFilter('all')">全部</button>
+            <button type="button" class="filter-pill" data-type-filter="added" onclick="setTypeFilter('added')">新增</button>
+            <button type="button" class="filter-pill" data-type-filter="modified" onclick="setTypeFilter('modified')">修改</button>
+            <button type="button" class="filter-pill" data-type-filter="removed" onclick="setTypeFilter('removed')">刪除</button>
+            <button id="hideVersionBtn" type="button" style="background:#475569;color:#fff;min-width:0;width:auto;min-height:30px;padding:4px 12px;font-size:12px;" onclick="toggleHideVersion()">隱藏版本號變更</button>
+            <button id="downloadReportBtn" type="button" style="background:#1769a8;color:#fff;min-width:0;width:auto;min-height:30px;padding:4px 12px;font-size:12px;display:none;" onclick="downloadHtmlReport()">📥 下載 HTML 結果報告</button>
             <span id="hideVersionHint" style="font-size:12px;color:#637083;"></span>
+            <input id="analyzeSearchInput" class="search-input" type="search" placeholder="🔍 搜尋章節、代號或關鍵字..." oninput="applyAllAnalyzeFilters()" />
           </div>
           <div id="analyzeStatus" class="empty-note">
             <div id="analyzeSpinnerRow" style="display:none" class="analyze-running">
@@ -607,22 +1066,82 @@
             <span id="analyzeStatusText"></span>
           </div>
           <div id="analyzeOverall" class="analyze-overall" style="display: none;"></div>
-          <div id="analyzeList" class="analyze-list"></div>
-          <div id="analyzeBrowser" class="analyze-browser" style="display: none;">
-            <h3>前後版本對照</h3>
-            <div class="analyze-browser-grid">
-              <div class="analyze-browser-pane" id="analyzeBrowserBefore">
-                <h4>Before</h4>
-                <div id="analyzeBrowserBeforePages"></div>
+          <div id="analyzeWorkspace" class="analyze-workspace">
+            <div id="analyzeList" class="analyze-list"></div>
+            <div id="analyzeBrowser" class="analyze-browser" style="display: none;">
+              <div class="browser-toolbar">
+                <div class="browser-toolbar-group">
+                  <strong style="font-size:14px;color:var(--accent-dark);">前後版本對照</strong>
+                  <button id="onlyDiffPagesBtn" type="button" class="tb-btn" onclick="toggleOnlyDiffPages()">僅顯示差異頁</button>
+                  <button id="toggleBoxesBtn" type="button" class="tb-btn active" onclick="toggleBoxesVisibility()">顯示標記框</button>
+                  <button id="splitModeBtn" type="button" class="tb-btn" onclick="toggleSplitMode()">◫ 並排審閱</button>
+                  <div class="zoom-group" title="調整預覽縮放比例（點擊百分比重設為 100%）">
+                    <button type="button" class="zoom-btn" onclick="changePreviewZoom(-25)">−</button>
+                    <span id="previewZoomLabel" class="zoom-label" onclick="resetPreviewZoom()">100%</span>
+                    <button type="button" class="zoom-btn" onclick="changePreviewZoom(25)">+</button>
+                  </div>
+                </div>
+                <div class="legend-row">
+                  <span class="legend-item"><span class="legend-swatch" style="background:rgba(220,38,38,0.2);border:1.5px solid #dc2626;"></span>刪除</span>
+                  <span class="legend-item"><span class="legend-swatch" style="background:rgba(22,163,74,0.2);border:1.5px solid #16a34a;"></span>新增</span>
+                  <span class="legend-item"><span class="legend-swatch" style="background:rgba(202,138,4,0.2);border:1.5px solid #ca8a04;"></span>修改</span>
+                  <span class="legend-item"><span class="legend-swatch" style="background:rgba(202,138,4,0.12);border:1.5px dashed #ca8a04;"></span>視覺區塊</span>
+                </div>
               </div>
-              <div class="analyze-browser-pane" id="analyzeBrowserAfter">
-                <h4>After</h4>
-                <div id="analyzeBrowserAfterPages"></div>
+              <div id="analyzeBrowserScroll" class="analyze-browser-scroll">
+                <div id="browserZoomCanvas" class="browser-zoom-canvas">
+                  <div class="slot-row-header">
+                    <div>Before（舊版）</div>
+                    <div>After（新版）</div>
+                  </div>
+                  <div id="analyzeBrowserRows"></div>
+                </div>
               </div>
             </div>
           </div>
         </div>
+
+        <!-- 純文字極速比對區塊 -->
+        <div id="textAnalyzeSection" style="margin-top: 18px; display: none;">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid #e4dfd7;">
+            <div style="font-size:17px;font-weight:700;color:var(--accent-dark);">⚡ 純文字比對與 AI 總結報告</div>
+            <button id="downloadTextReportBtn" type="button" style="background:#0284c7;min-width:0;width:auto;padding:6px 14px;font-size:13px;display:none;" onclick="downloadTextHtmlReport()">📥 下載純文字 HTML 報告</button>
+          </div>
+
+          <div id="textAnalyzeStatus" class="empty-note">
+            <div id="textSpinnerRow" style="display:none" class="analyze-running">
+              <div class="spinner"></div>
+              <span id="textTimerText">純文字分析中，請稍候...</span>
+              <span class="analyze-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            </div>
+            <span id="textStatusText"></span>
+          </div>
+
+          <!-- 統計指標 -->
+          <div id="textStatsGrid" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));gap:10px;margin-bottom:16px;"></div>
+
+          <!-- AI 全文總結卡片 -->
+          <div id="textSummaryCard" style="display:none;background:#f0f9ff;border:1px solid #bae6fd;border-radius:6px;padding:18px 22px;margin-bottom:18px;">
+            <div style="font-size:15px;font-weight:700;color:#0369a1;margin-bottom:8px;">📌 AI 全文修訂總結</div>
+            <div id="textOverallSummary" style="font-size:14px;line-height:1.7;color:#0c4a6e;"></div>
+            <ul id="textKeyTakeaways" style="margin:10px 0 0;padding-left:20px;font-size:13px;color:#075985;line-height:1.6;"></ul>
+          </div>
+
+          <!-- 詳細段落對照列表 -->
+          <div id="textDiffList"></div>
+        </div>
       </section>
+
+      <!-- 圖片放大檢視 Lightbox -->
+      <div id="lightboxModal" class="lightbox-modal" onclick="if (event.target === this) closeLightbox();">
+        <div class="lightbox-content">
+          <div class="lightbox-head">
+            <span id="lightboxTitle">頁面放大檢視</span>
+            <button type="button" class="lightbox-close" onclick="closeLightbox()">✕ 關閉 (ESC)</button>
+          </div>
+          <div id="lightboxStage" class="lightbox-stage"></div>
+        </div>
+      </div>
 
       <!-- 跳至最上方按鈕 -->
       <button id="scrollToTopBtn" class="scroll-to-top-btn" title="跳至最上方">
@@ -647,14 +1166,60 @@
       const analyzeOverallEl = document.getElementById("analyzeOverall");
       const analyzeListEl = document.getElementById("analyzeList");
       const analyzeBrowserEl = document.getElementById("analyzeBrowser");
-      const analyzeBrowserBeforePagesEl = document.getElementById("analyzeBrowserBeforePages");
-      const analyzeBrowserAfterPagesEl = document.getElementById("analyzeBrowserAfterPages");
-      const analyzeBrowserBeforePane = document.getElementById("analyzeBrowserBefore");
-      const analyzeBrowserAfterPane = document.getElementById("analyzeBrowserAfter");
+      const analyzeBrowserScrollEl = document.getElementById("analyzeBrowserScroll");
+      const analyzeBrowserRowsEl = document.getElementById("analyzeBrowserRows");
+      const browserZoomCanvasEl = document.getElementById("browserZoomCanvas");
+      const downloadReportBtnEl = document.getElementById("downloadReportBtn");
+
+      const textAnalyzeBtn = document.getElementById("textAnalyzeBtn");
+      const textAnalyzeSectionEl = document.getElementById("textAnalyzeSection");
+      const textSpinnerRowEl = document.getElementById("textSpinnerRow");
+      const textTimerTextEl = document.getElementById("textTimerText");
+      const textStatusTextEl = document.getElementById("textStatusText");
+      const downloadTextReportBtnEl = document.getElementById("downloadTextReportBtn");
+      const textStatsGridEl = document.getElementById("textStatsGrid");
+      const textSummaryCardEl = document.getElementById("textSummaryCard");
+      const textOverallSummaryEl = document.getElementById("textOverallSummary");
+      const textKeyTakeawaysEl = document.getElementById("textKeyTakeaways");
+      const textDiffListEl = document.getElementById("textDiffList");
+
+      let currentReportHtml = null;
+      let currentReportFilename = null;
+
+      function downloadHtmlReport() {
+        if (!currentReportHtml) return;
+        const blob = new Blob([currentReportHtml], { type: "text/html;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = currentReportFilename || "pdf_compare_report.html";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
 
       let analyzeTimerInterval = null;
       let analyzeStartedAt = null;
-      let syncingScroll = false;
+      let previewZoomPct = 100;
+
+      function applyPreviewZoom() {
+        if (browserZoomCanvasEl) {
+          browserZoomCanvasEl.style.width = `${previewZoomPct}%`;
+        }
+        const lbl = document.getElementById("previewZoomLabel");
+        if (lbl) lbl.textContent = `${previewZoomPct}%`;
+      }
+
+      function changePreviewZoom(delta) {
+        previewZoomPct = Math.max(75, Math.min(200, previewZoomPct + delta));
+        applyPreviewZoom();
+      }
+
+      function resetPreviewZoom() {
+        previewZoomPct = 100;
+        applyPreviewZoom();
+      }
 
       function setStatus(text, isError = false) {
         statusEl.textContent = text;
@@ -687,37 +1252,66 @@
         if (beforeValid && afterValid) statusEl.style.display = "none";
       }
 
-      let syncAnalyzeHeightTimer = null;
-
-      function scheduleAnalyzeSyncHeights() {
-        if (syncAnalyzeHeightTimer) clearTimeout(syncAnalyzeHeightTimer);
-        syncAnalyzeHeightTimer = setTimeout(syncAnalyzeBrowserHeights, 40);
-      }
-
-      function syncAnalyzeBrowserHeights() {
-        const beforeCards = analyzeBrowserBeforePagesEl.querySelectorAll(".analyze-page-card");
-        beforeCards.forEach((beforeCard) => {
-          const slot = beforeCard.id.replace("analyze-before-slot-", "");
-          const afterCard = document.getElementById(`analyze-after-slot-${slot}`);
-          if (!afterCard) return;
-          beforeCard.style.minHeight = "";
-          afterCard.style.minHeight = "";
-          const maxH = Math.max(beforeCard.offsetHeight, afterCard.offsetHeight);
-          beforeCard.style.minHeight = `${maxH}px`;
-          afterCard.style.minHeight = `${maxH}px`;
-        });
-      }
-
       function renderAnalyzeBrowser(allSlots) {
-        analyzeBrowserBeforePagesEl.innerHTML = "";
-        analyzeBrowserAfterPagesEl.innerHTML = "";
+        analyzeBrowserRowsEl.innerHTML = "";
 
         const stateLabels = { paired: "配對頁", inserted: "新增頁", deleted: "刪除頁" };
 
-        // 建立帶 SVG 差異標示的圖片包裝容器
-        // boxes: [{type, x, y, w, h, text_before, text_after}]
-        // 顏色：removed=紅, added=綠, replaced=黃
-        function buildDiffImgWrap(imgSrc, imgAlt, boxes) {
+        // 跳至指定槽位（精準計算相對座標；若有對應方框則直接捲到該方框附近）並高亮對應 change_index 方框
+        function focusSlotChange(slotId, changeIdx = null) {
+          const browser = document.getElementById("analyzeBrowser");
+          if (!browser) return;
+          browser.style.display = "";
+          if (!splitModeActive) {
+            browser.scrollIntoView({ behavior: "smooth", block: "start" });
+          }
+
+          const row = document.getElementById(`analyze-slot-row-${slotId}`);
+          if (!row || !analyzeBrowserScrollEl) return;
+
+          // 若「僅顯示差異頁」把這列藏起來了，自動展開它以免跳空
+          row.classList.remove("slot-hidden");
+
+          let matchedRects = [];
+          if (changeIdx !== null && changeIdx !== undefined) {
+            document.querySelectorAll(".diff-svg-overlay rect.diff-box-active").forEach((el) => {
+              el.classList.remove("diff-box-active");
+            });
+            matchedRects = Array.from(
+              document.querySelectorAll(
+                `.diff-svg-overlay rect[data-slot="${slotId}"][data-change-idx="${changeIdx}"]`
+              )
+            );
+            matchedRects.forEach((r) => {
+              r.classList.add("diff-box-active");
+              setTimeout(() => r.classList.remove("diff-box-active"), 2300);
+            });
+          }
+
+          const scrollToTarget = (behavior = "smooth") => {
+            const headerH = analyzeBrowserScrollEl.querySelector(".slot-row-header")?.offsetHeight || 36;
+            const scrollRect = analyzeBrowserScrollEl.getBoundingClientRect();
+            const targetEl = matchedRects[0] || row;
+            const targetRect = targetEl.getBoundingClientRect();
+            const extraOffset = matchedRects[0] ? Math.round(analyzeBrowserScrollEl.clientHeight * 0.25) : (headerH + 8);
+            const targetTop = targetRect.top - scrollRect.top + analyzeBrowserScrollEl.scrollTop - extraOffset;
+            analyzeBrowserScrollEl.scrollTo({
+              top: Math.max(0, targetTop),
+              behavior,
+            });
+          };
+
+          scrollToTarget("smooth");
+          // 若上方仍有圖片剛完成解碼撐開高度，延遲微調一次確保精準停在目標處
+          setTimeout(() => scrollToTarget("instant"), 280);
+
+          row.classList.add("slot-row-active");
+          setTimeout(() => row.classList.remove("slot-row-active"), 1800);
+        }
+        window.__focusSlotChange = focusSlotChange;
+
+        // 建立帶 SVG 差異標示的圖片包裝容器（150 DPI + 自適應框線粗細）
+        function buildDiffImgWrap(imgSrc, imgAlt, boxes, slotId) {
           const wrap = document.createElement("div");
           wrap.className = "diff-img-wrap";
 
@@ -726,14 +1320,13 @@
           img.alt = imgAlt;
           img.decoding = "async";
 
-          // SVG 疊加層：等圖片載入後才能知道 naturalWidth/naturalHeight 設定 viewBox
           const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
           svg.setAttribute("class", "diff-svg-overlay");
 
           const BOX_COLORS = {
-            removed:  { fill: "rgba(220,38,38,0.15)",  stroke: "#dc2626" },
-            added:    { fill: "rgba(22,163,74,0.15)",   stroke: "#16a34a" },
-            replaced: { fill: "rgba(202,138,4,0.15)",   stroke: "#ca8a04" },
+            removed:  { fill: "rgba(220,38,38,0.16)",  stroke: "#dc2626" },
+            added:    { fill: "rgba(22,163,74,0.16)",   stroke: "#16a34a" },
+            replaced: { fill: "rgba(202,138,4,0.16)",   stroke: "#ca8a04" },
           };
 
           function drawBoxes() {
@@ -743,6 +1336,7 @@
             const nh = img.naturalHeight;
             if (!nw || !nh) return;
             svg.setAttribute("viewBox", `0 0 ${nw} ${nh}`);
+            const strokeW = Math.max(1.8, nw / 460).toFixed(2);
             for (const box of boxes) {
               const color = BOX_COLORS[box.type] || BOX_COLORS.replaced;
               const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
@@ -752,17 +1346,33 @@
               rect.setAttribute("height", box.h);
               rect.setAttribute("fill", color.fill);
               rect.setAttribute("stroke", color.stroke);
-              rect.setAttribute("stroke-width", "2");
+              rect.setAttribute("stroke-width", strokeW);
               rect.setAttribute("rx", "2");
-              // Tooltip
+              if (box.source === "visual") {
+                rect.setAttribute("stroke-dasharray", `${(strokeW * 2.5).toFixed(1)} ${(strokeW * 1.8).toFixed(1)}`);
+              }
+              if (slotId !== undefined && box.change_index !== null && box.change_index !== undefined) {
+                rect.setAttribute("data-slot", String(slotId));
+                rect.setAttribute("data-change-idx", String(box.change_index));
+                rect.addEventListener("click", () => {
+                  const targetLi = document.getElementById(`change-item-${slotId}-${box.change_index}`);
+                  if (targetLi) {
+                    targetLi.scrollIntoView({ behavior: "smooth", block: "center" });
+                    targetLi.classList.add("change-item-active");
+                    setTimeout(() => targetLi.classList.remove("change-item-active"), 2000);
+                  }
+                });
+              }
               if (box.text_before || box.text_after) {
                 const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
-                if (box.type === "replaced") {
+                if (box.type === "replaced" && box.text_before && box.text_after) {
                   title.textContent = `${box.text_before} → ${box.text_after}`;
                 } else if (box.type === "removed") {
                   title.textContent = `已刪除：${box.text_before}`;
-                } else {
+                } else if (box.type === "added") {
                   title.textContent = `新增：${box.text_after}`;
+                } else {
+                  title.textContent = box.text_before || box.text_after;
                 }
                 rect.appendChild(title);
               }
@@ -770,19 +1380,38 @@
             }
           }
 
-          img.addEventListener("load", () => {
-            drawBoxes();
-            scheduleAnalyzeSyncHeights();
-          }, { once: true });
-          img.addEventListener("error", scheduleAnalyzeSyncHeights, { once: true });
+          img.addEventListener("load", drawBoxes, { once: true });
+          if (img.complete && img.naturalWidth) drawBoxes();
 
           wrap.appendChild(img);
           wrap.appendChild(svg);
+
+          const zoomBtn = document.createElement("button");
+          zoomBtn.type = "button";
+          zoomBtn.className = "img-zoom-btn";
+          zoomBtn.textContent = "🔍 放大";
+          zoomBtn.title = "放大檢視頁面與標記框";
+          zoomBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            openLightbox(imgSrc, imgAlt, boxes, slotId);
+          });
+          wrap.appendChild(zoomBtn);
           return wrap;
         }
 
+        const diffSlotSet = new Set(window.__currentDiffSlots || []);
         for (const slot of allSlots) {
           const stateText = stateLabels[slot.state] || slot.state;
+          const isDiffSlot =
+            diffSlotSet.has(Number(slot.slot)) ||
+            slot.state !== "paired" ||
+            (slot.before_text_boxes && slot.before_text_boxes.length > 0) ||
+            (slot.after_text_boxes && slot.after_text_boxes.length > 0);
+
+          const row = document.createElement("div");
+          row.className = "slot-row";
+          row.id = `analyze-slot-row-${slot.slot}`;
+          row.dataset.hasDiff = isDiffSlot ? "1" : "0";
 
           // Before card
           const beforeCard = document.createElement("div");
@@ -793,19 +1422,15 @@
           beforeHead.innerHTML = `<span>Slot ${slot.slot}</span><span>${stateText}${slot.before_page != null ? " · p." + slot.before_page : ""}</span>`;
           beforeCard.appendChild(beforeHead);
           if (slot.before_image) {
-            const wrap = buildDiffImgWrap(
-              slot.before_image,
-              `before slot ${slot.slot}`,
-              slot.before_text_boxes || []
+            beforeCard.appendChild(
+              buildDiffImgWrap(slot.before_image, `before slot ${slot.slot}`, slot.before_text_boxes || [], slot.slot)
             );
-            beforeCard.appendChild(wrap);
           } else {
             const ph = document.createElement("div");
             ph.className = "placeholder";
             ph.textContent = "無對應頁面";
             beforeCard.appendChild(ph);
           }
-          analyzeBrowserBeforePagesEl.appendChild(beforeCard);
 
           // After card
           const afterCard = document.createElement("div");
@@ -816,24 +1441,24 @@
           afterHead.innerHTML = `<span>Slot ${slot.slot}</span><span>${stateText}${slot.after_page != null ? " · p." + slot.after_page : ""}</span>`;
           afterCard.appendChild(afterHead);
           if (slot.after_image) {
-            const wrap = buildDiffImgWrap(
-              slot.after_image,
-              `after slot ${slot.slot}`,
-              slot.after_text_boxes || []
+            afterCard.appendChild(
+              buildDiffImgWrap(slot.after_image, `after slot ${slot.slot}`, slot.after_text_boxes || [], slot.slot)
             );
-            afterCard.appendChild(wrap);
           } else {
             const ph = document.createElement("div");
             ph.className = "placeholder";
             ph.textContent = "無對應頁面";
             afterCard.appendChild(ph);
           }
-          analyzeBrowserAfterPagesEl.appendChild(afterCard);
+
+          row.appendChild(beforeCard);
+          row.appendChild(afterCard);
+          analyzeBrowserRowsEl.appendChild(row);
         }
 
         analyzeBrowserEl.style.display = "block";
-        scheduleAnalyzeSyncHeights();
-        setTimeout(syncAnalyzeBrowserHeights, 300);
+        applyPreviewZoom();
+        applyOnlyDiffPages();
       }
 
       function startAnalyzeTimer() {
@@ -877,12 +1502,16 @@
         }
 
         analyzeBtn.disabled = true;
+        if (textAnalyzeBtn) textAnalyzeBtn.disabled = true;
+        if (textAnalyzeSectionEl) textAnalyzeSectionEl.style.display = "none";
+        if (downloadReportBtnEl) downloadReportBtnEl.style.display = "none";
+        currentReportHtml = null;
+        currentReportFilename = null;
         analyzeSectionEl.style.display = "block";
         analyzeOverallEl.style.display = "none";
         analyzeListEl.innerHTML = "";
         analyzeBrowserEl.style.display = "none";
-        analyzeBrowserBeforePagesEl.innerHTML = "";
-        analyzeBrowserAfterPagesEl.innerHTML = "";
+        analyzeBrowserRowsEl.innerHTML = "";
         startAnalyzeTimer();
 
         try {
@@ -901,10 +1530,27 @@
           }
           const data = await res.json();
 
+          if (data.report_html && downloadReportBtnEl) {
+            currentReportHtml = data.report_html;
+            currentReportFilename = data.report_filename || `pdf_compare_report_${Date.now()}.html`;
+            downloadReportBtnEl.style.display = "inline-flex";
+          }
+
           const pages = data.pages || [];
           const summary = data.summary || {};
+
+          // 記錄實質差異槽位清單（供「僅顯示差異頁」篩選與狀態文字使用）
+          const activeDiffSlots = [];
+          pages.forEach((p) => {
+            const chs = p.changes || [];
+            if (chs.length > 0 || p.state !== "paired") {
+              activeDiffSlots.push(Number(p.slot));
+            }
+          });
+          window.__currentDiffSlots = activeDiffSlots;
+
           stopAnalyzeTimer(
-            `LLM 分析完成：共分析 ${pages.length} 個差異頁面（候選 ${summary.candidate_pages || 0} / ${summary.total_slots || 0} 頁）`
+            `LLM 分析完成：共偵測到 ${activeDiffSlots.length} 個實質差異頁（已分析候選 ${summary.candidate_pages || 0} / 總計 ${summary.total_slots || 0} 頁）`
           );
 
           // 各頁結果
@@ -919,7 +1565,6 @@
             return;
           }
 
-          const importanceLabel = { high: "高度重要", medium: "一般變更", low: "輕微變更" };
           const stateLabels = { paired: "配對頁", inserted: "新增頁", deleted: "刪除頁" };
 
           pages.forEach((p) => {
@@ -929,7 +1574,6 @@
             const bp = p.before_page ?? "-";
             const ap = p.after_page ?? "-";
             const stateText = stateLabels[p.state] || p.state;
-            const impText = importanceLabel[p.importance] || p.importance;
 
             // head row: 用 DOM 建立，避免 innerHTML 內的 listener 跑掉
             const head = document.createElement("div");
@@ -937,10 +1581,6 @@
 
             const titleSpan = document.createElement("span");
             titleSpan.textContent = `槽位 ${p.slot}｜${stateText}（before:${bp} → after:${ap}）`;
-
-            const badge = document.createElement("span");
-            badge.className = `importance-badge ${p.importance}`;
-            badge.textContent = impText;
 
             const diffSpan = document.createElement("span");
             diffSpan.className = "mono";
@@ -951,31 +1591,12 @@
             jumpBtn.className = "jump-preview-btn";
             jumpBtn.textContent = "↓ 跳至預覽";
             jumpBtn.addEventListener("click", () => {
-              const slotId = p.slot;
-              const browser = document.getElementById("analyzeBrowser");
-              browser.style.display = "";
-              // main window 瞬間跳到 browser
-              browser.scrollIntoView({ behavior: "instant", block: "start" });
-              const beforeCard = document.getElementById(`analyze-before-slot-${slotId}`);
-              if (beforeCard) {
-                const pane = document.getElementById("analyzeBrowserBefore");
-                const headerHeight = pane.querySelector("h4")?.offsetHeight || 0;
-                pane.scrollTop = beforeCard.offsetTop - headerHeight;
-                beforeCard.style.outline = "2px solid #3b82f6";
-                setTimeout(() => { beforeCard.style.outline = ""; }, 1800);
-              }
-              const afterCard = document.getElementById(`analyze-after-slot-${slotId}`);
-              if (afterCard) {
-                const pane = document.getElementById("analyzeBrowserAfter");
-                const headerHeight = pane.querySelector("h4")?.offsetHeight || 0;
-                pane.scrollTop = afterCard.offsetTop - headerHeight;
-                afterCard.style.outline = "2px solid #3b82f6";
-                setTimeout(() => { afterCard.style.outline = ""; }, 1800);
+              if (typeof window.__focusSlotChange === "function") {
+                window.__focusSlotChange(p.slot, null);
               }
             });
 
             head.appendChild(titleSpan);
-            head.appendChild(badge);
             head.appendChild(diffSpan);
             head.appendChild(jumpBtn);
             item.appendChild(head);
@@ -991,11 +1612,18 @@
 
             const ul = document.createElement("ul");
             ul.className = "analyze-changes";
-            changesList.forEach((c) => {
+            changesList.forEach((c, cIdx) => {
               const li = document.createElement("li");
+              li.id = `change-item-${p.slot}-${cIdx}`;
               li.className = c.type;
               li.dataset.fv = isVersionChangeItem(c) ? "1" : "0";
+              li.title = "點擊定位並高亮對應標記框";
               li.textContent = `[${c.type}] ${c.description}`;
+              li.addEventListener("click", () => {
+                if (typeof window.__focusSlotChange === "function") {
+                  window.__focusSlotChange(p.slot, cIdx);
+                }
+              });
               ul.appendChild(li);
             });
             item.appendChild(ul);
@@ -1015,26 +1643,117 @@
           stopAnalyzeTimer(`LLM 分析失敗：${err.message || err}`, true);
         } finally {
           analyzeBtn.disabled = false;
+          if (textAnalyzeBtn) textAnalyzeBtn.disabled = false;
         }
       }
 
-      function bindScrollSync(a, b) {
-        a.addEventListener("scroll", () => {
-          if (syncingScroll) return;
-          syncingScroll = true;
-          b.scrollTop = a.scrollTop;
-          syncingScroll = false;
+      let hideVersionActive = false;
+      let currentTypeFilter = "all";
+      let onlyDiffPagesActive = false;
+      let boxesVisible = true;
+      let splitModeActive = false;
+
+      // Lightbox 放大檢視
+      function openLightbox(imgSrc, imgAlt, boxes, slotId) {
+        const modal = document.getElementById("lightboxModal");
+        const stage = document.getElementById("lightboxStage");
+        const titleEl = document.getElementById("lightboxTitle");
+        if (!modal || !stage) return;
+        titleEl.textContent = `放大檢視 · ${imgAlt}`;
+        stage.innerHTML = "";
+
+        const wrap = document.createElement("div");
+        wrap.className = "diff-img-wrap";
+        const img = document.createElement("img");
+        img.src = imgSrc;
+        img.alt = imgAlt;
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("class", "diff-svg-overlay");
+        const BOX_COLORS = {
+          removed:  { fill: "rgba(220,38,38,0.18)",  stroke: "#dc2626" },
+          added:    { fill: "rgba(22,163,74,0.18)",   stroke: "#16a34a" },
+          replaced: { fill: "rgba(202,138,4,0.18)",   stroke: "#ca8a04" },
+        };
+        img.addEventListener("load", () => {
+          if (!boxesVisible || !boxes || !boxes.length) return;
+          svg.setAttribute("viewBox", `0 0 ${img.naturalWidth} ${img.naturalHeight}`);
+          for (const box of boxes) {
+            const color = BOX_COLORS[box.type] || BOX_COLORS.replaced;
+            const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+            rect.setAttribute("x", box.x);
+            rect.setAttribute("y", box.y);
+            rect.setAttribute("width", box.w);
+            rect.setAttribute("height", box.h);
+            rect.setAttribute("fill", color.fill);
+            rect.setAttribute("stroke", color.stroke);
+            rect.setAttribute("stroke-width", "1.8");
+            rect.setAttribute("rx", "2");
+            if (box.source === "visual") rect.setAttribute("stroke-dasharray", "4 3");
+            if (box.text_before || box.text_after) {
+              const t = document.createElementNS("http://www.w3.org/2000/svg", "title");
+              t.textContent = box.type === "replaced" && box.text_before && box.text_after
+                ? `${box.text_before} → ${box.text_after}`
+                : (box.text_before || box.text_after);
+              rect.appendChild(t);
+            }
+            svg.appendChild(rect);
+          }
+        }, { once: true });
+        wrap.appendChild(img);
+        wrap.appendChild(svg);
+        stage.appendChild(wrap);
+        modal.classList.add("open");
+      }
+
+      function closeLightbox() {
+        const modal = document.getElementById("lightboxModal");
+        if (modal) modal.classList.remove("open");
+      }
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") closeLightbox();
+      });
+
+      // 預覽區工具列功能
+      function applyOnlyDiffPages() {
+        const btn = document.getElementById("onlyDiffPagesBtn");
+        if (btn) btn.classList.toggle("active", onlyDiffPagesActive);
+        document.querySelectorAll("#analyzeBrowserRows .slot-row").forEach((row) => {
+          const hasDiff = row.dataset.hasDiff === "1";
+          row.classList.toggle("slot-hidden", onlyDiffPagesActive && !hasDiff);
         });
       }
 
-      bindScrollSync(analyzeBrowserBeforePane, analyzeBrowserAfterPane);
-      bindScrollSync(analyzeBrowserAfterPane, analyzeBrowserBeforePane);
+      function toggleOnlyDiffPages() {
+        onlyDiffPagesActive = !onlyDiffPagesActive;
+        applyOnlyDiffPages();
+      }
 
-      window.addEventListener("resize", () => {
-        scheduleAnalyzeSyncHeights();
-      });
+      function toggleBoxesVisibility() {
+        boxesVisible = !boxesVisible;
+        const btn = document.getElementById("toggleBoxesBtn");
+        if (btn) {
+          btn.classList.toggle("active", boxesVisible);
+          btn.textContent = boxesVisible ? "顯示標記框" : "已隱藏標記框";
+        }
+        analyzeBrowserEl.classList.toggle("hide-boxes", !boxesVisible);
+      }
 
-      let hideVersionActive = false;
+      function toggleSplitMode() {
+        splitModeActive = !splitModeActive;
+        const ws = document.getElementById("analyzeWorkspace");
+        const btn = document.getElementById("splitModeBtn");
+        if (ws) ws.classList.toggle("split-mode", splitModeActive);
+        if (btn) btn.classList.toggle("active", splitModeActive);
+      }
+
+      function setTypeFilter(typeVal) {
+        currentTypeFilter = typeVal;
+        document.querySelectorAll(".filter-pill[data-type-filter]").forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.typeFilter === typeVal);
+        });
+        applyAllAnalyzeFilters();
+      }
 
       // 判斷單一 change 項目是否為版本號/日期/版權類變更
       function isVersionChangeItem(c) {
@@ -1051,37 +1770,144 @@
 
       // 重新整理每張卡片：若所有 li 都被隱藏則折疊整張卡片
       function syncCardVisibility() {
+        const kw = (document.getElementById("analyzeSearchInput")?.value || "").trim().toLowerCase();
         analyzeListEl.querySelectorAll(".analyze-item").forEach((card) => {
           const lis = card.querySelectorAll(".analyze-changes li");
-          if (!lis.length) return;
+          if (!lis.length) {
+            const matchCardText = !kw || card.textContent.toLowerCase().includes(kw);
+            card.classList.toggle("all-changes-hidden", currentTypeFilter !== "all" || !matchCardText);
+            return;
+          }
           const allHidden = Array.from(lis).every((li) => li.classList.contains("filtered-hidden"));
           card.classList.toggle("all-changes-hidden", allHidden);
         });
       }
 
+      function applyAllAnalyzeFilters() {
+        const kw = (document.getElementById("analyzeSearchInput")?.value || "").trim().toLowerCase();
+        const btn = document.getElementById("hideVersionBtn");
+        const hint = document.getElementById("hideVersionHint");
+        let versionCount = 0;
+
+        analyzeListEl.querySelectorAll(".analyze-changes li").forEach((li) => {
+          const isVersion = li.dataset.fv === "1";
+          if (isVersion) versionCount++;
+          const hideByVersion = hideVersionActive && isVersion;
+          const hideByType = currentTypeFilter !== "all" && !li.classList.contains(currentTypeFilter);
+          const hideByKw = kw && !li.textContent.toLowerCase().includes(kw);
+          li.classList.toggle("filtered-hidden", Boolean(hideByVersion || hideByType || hideByKw));
+        });
+
+        syncCardVisibility();
+        if (btn && hint) {
+          if (hideVersionActive) {
+            btn.textContent = "顯示版本號變更";
+            btn.style.background = "#0868c6";
+            hint.textContent = `已隱藏 ${versionCount} 個版本號變更`;
+          } else {
+            btn.textContent = "隱藏版本號變更";
+            btn.style.background = "#475569";
+            hint.textContent = versionCount ? `含 ${versionCount} 個版本號變更` : "";
+          }
+        }
+      }
+
       function toggleHideVersion() {
         hideVersionActive = !hideVersionActive;
-        applyHideVersion();
+        applyAllAnalyzeFilters();
       }
 
       function applyHideVersion() {
-        const btn = document.getElementById("hideVersionBtn");
-        const hint = document.getElementById("hideVersionHint");
-        let count = 0;
-        analyzeListEl.querySelectorAll(".analyze-changes li[data-fv='1']").forEach((li) => {
-          li.classList.toggle("filtered-hidden", hideVersionActive);
-          count++;
+        applyAllAnalyzeFilters();
+      }
+
+      // 拖曳上傳（Drag & Drop）與左右對調
+      function bindDropZone(zoneId, inputEl, metaEl) {
+        const zone = document.getElementById(zoneId);
+        if (!zone || !inputEl) return;
+        ["dragenter", "dragover"].forEach((evt) => {
+          zone.addEventListener(evt, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            zone.classList.add("drag-over");
+          });
         });
-        syncCardVisibility();
-        if (hideVersionActive) {
-          btn.textContent = "顯示版本號變更";
-          btn.style.background = "#0868c6";
-          hint.textContent = `已隱藏 ${count} 個版本號變更項目`;
-        } else {
-          btn.textContent = "隱藏版本號變更";
-          btn.style.background = "#475569";
-          hint.textContent = count ? `共 ${count} 個版本號變更項目` : "";
+        ["dragleave", "drop"].forEach((evt) => {
+          zone.addEventListener(evt, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            zone.classList.remove("drag-over");
+          });
+        });
+        zone.addEventListener("drop", (e) => {
+          const files = e.dataTransfer?.files;
+          if (!files || !files.length) return;
+          const pdfFile = Array.from(files).find((f) => f.name.toLowerCase().endsWith(".pdf"));
+          if (!pdfFile) {
+            setStatus("請拖曳 PDF 格式檔案", true);
+            return;
+          }
+          const dt = new DataTransfer();
+          dt.items.add(pdfFile);
+          inputEl.files = dt.files;
+          updateFileState(inputEl, metaEl);
+        });
+      }
+
+      bindDropZone("beforeDropZone", beforeInput, beforeMeta);
+      bindDropZone("afterDropZone", afterInput, afterMeta);
+
+      const swapFilesBtn = document.getElementById("swapFilesBtn");
+      if (swapFilesBtn) {
+        swapFilesBtn.addEventListener("click", () => {
+          const fBefore = beforeInput.files?.[0] || null;
+          const fAfter = afterInput.files?.[0] || null;
+          const dtB = new DataTransfer();
+          const dtA = new DataTransfer();
+          if (fAfter) dtB.items.add(fAfter);
+          if (fBefore) dtA.items.add(fBefore);
+          beforeInput.files = dtB.files;
+          afterInput.files = dtA.files;
+          updateFileState(beforeInput, beforeMeta);
+          updateFileState(afterInput, afterMeta);
+        });
+      }
+
+      // 純文字行內字詞差異高亮（LCS token diff）
+      function renderInlineDiffHtml(beforeStr, afterStr) {
+        const tokenize = (s) => s.match(/[\u4e00-\u9fff]|[A-Za-z0-9._-]+|\s+|[^\s]/g) || [];
+        const a = tokenize(beforeStr);
+        const b = tokenize(afterStr);
+        // 超長段落保護，避免 O(N*M) 影響瀏覽器流暢度
+        if (a.length * b.length > 90000) {
+          return { beforeHtml: escapeHtml(beforeStr), afterHtml: escapeHtml(afterStr) };
         }
+        const m = a.length, n = b.length;
+        const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
+        for (let i = m - 1; i >= 0; i--) {
+          for (let j = n - 1; j >= 0; j--) {
+            dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+          }
+        }
+        let i = 0, j = 0;
+        let bOut = "", aOut = "";
+        while (i < m && j < n) {
+          if (a[i] === b[j]) {
+            const esc = escapeHtml(a[i]);
+            bOut += esc;
+            aOut += esc;
+            i++; j++;
+          } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+            bOut += `<mark class="diff-del">${escapeHtml(a[i])}</mark>`;
+            i++;
+          } else {
+            aOut += `<mark class="diff-ins">${escapeHtml(b[j])}</mark>`;
+            j++;
+          }
+        }
+        while (i < m) { bOut += `<mark class="diff-del">${escapeHtml(a[i++])}</mark>`; }
+        while (j < n) { aOut += `<mark class="diff-ins">${escapeHtml(b[j++])}</mark>`; }
+        return { beforeHtml: bOut, afterHtml: aOut };
       }
 
       applyHideVersion();
@@ -1090,6 +1916,213 @@
       updateFileState(beforeInput, beforeMeta);
       updateFileState(afterInput, afterMeta);
       analyzeBtn.addEventListener("click", runAnalyze);
+      if (textAnalyzeBtn) textAnalyzeBtn.addEventListener("click", runTextAnalyze);
+
+      function escapeHtml(str) {
+        if (!str) return "";
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#039;");
+      }
+
+      let textAnalyzeStartedAt = null;
+      let textAnalyzeTimerInterval = null;
+      let currentTextReportHtml = null;
+      let currentTextReportFilename = null;
+
+      function startTextTimer() {
+        textAnalyzeStartedAt = Date.now();
+        textSpinnerRowEl.style.display = "flex";
+        textStatusTextEl.textContent = "";
+        textTimerTextEl.textContent = "純文字分析中，請稍候... 0 秒";
+        textAnalyzeTimerInterval = setInterval(() => {
+          const elapsed = Math.floor((Date.now() - textAnalyzeStartedAt) / 1000);
+          const m = Math.floor(elapsed / 60);
+          const s = elapsed % 60;
+          const timeStr = m > 0 ? `${m} 分 ${s} 秒` : `${s} 秒`;
+          textTimerTextEl.textContent = `純文字分析中，請稍候... ${timeStr}`;
+        }, 1000);
+      }
+
+      function stopTextTimer(resultText, isError = false) {
+        if (textAnalyzeTimerInterval) {
+          clearInterval(textAnalyzeTimerInterval);
+          textAnalyzeTimerInterval = null;
+        }
+        textSpinnerRowEl.style.display = "none";
+        const elapsedMs = textAnalyzeStartedAt ? Date.now() - textAnalyzeStartedAt : 0;
+        const elapsedSeconds = Math.floor(elapsedMs / 1000);
+        const elapsedMinutes = Math.floor(elapsedSeconds / 60);
+        const remainingSeconds = elapsedSeconds % 60;
+        const elapsedText = elapsedMinutes > 0
+          ? `${elapsedMinutes} 分 ${remainingSeconds} 秒`
+          : `${remainingSeconds} 秒`;
+        textStatusTextEl.textContent = `${resultText}（耗時：${elapsedText}）`;
+        textAnalyzeStartedAt = null;
+        textStatusTextEl.className = isError ? "err" : "";
+      }
+
+      function downloadTextHtmlReport() {
+        if (!currentTextReportHtml) return;
+        const blob = new Blob([currentTextReportHtml], { type: "text/html;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = currentTextReportFilename || "pdf_text_compare_report.html";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      async function runTextAnalyze() {
+        const before = beforeInput.files?.[0];
+        const after = afterInput.files?.[0];
+        if (!before || !after || textAnalyzeBtn.disabled) {
+          setStatus("請先選擇兩份未超過 50 MB 的 PDF", true);
+          return;
+        }
+
+        analyzeBtn.disabled = true;
+        textAnalyzeBtn.disabled = true;
+        if (downloadTextReportBtnEl) downloadTextReportBtnEl.style.display = "none";
+        currentTextReportHtml = null;
+        currentTextReportFilename = null;
+
+        // 切換顯示區塊
+        analyzeSectionEl.style.display = "none";
+        analyzeBrowserEl.style.display = "none";
+        textAnalyzeSectionEl.style.display = "block";
+        textStatsGridEl.innerHTML = "";
+        textSummaryCardEl.style.display = "none";
+        textOverallSummaryEl.textContent = "";
+        textKeyTakeawaysEl.innerHTML = "";
+        textDiffListEl.innerHTML = "";
+        startTextTimer();
+
+        try {
+          const form = new FormData();
+          form.append("before", before);
+          form.append("after", after);
+
+          const res = await fetch("/api/compare/text-analyze", {
+            method: "POST",
+            body: form,
+          });
+
+          if (!res.ok) {
+            let msg = `HTTP ${res.status}`;
+            try {
+              const errData = await res.json();
+              if (errData.detail) msg = errData.detail;
+            } catch (_) {}
+            throw new Error(msg);
+          }
+
+          const data = await res.json();
+          stopTextTimer(`純文字分析完成：檢測到 ${data.changes?.length || 0} 個段落修訂`);
+
+          if (data.report_html) {
+            currentTextReportHtml = data.report_html;
+            currentTextReportFilename = data.report_filename || "pdf_text_compare_report.html";
+            if (downloadTextReportBtnEl) downloadTextReportBtnEl.style.display = "inline-block";
+          }
+
+          // 渲染統計指標
+          textStatsGridEl.innerHTML = `
+            <div class="text-stat-card"><div class="text-stat-val" style="color:#0284c7">${data.changes?.length || 0}</div><div class="text-stat-lbl">總修訂段落</div></div>
+            <div class="text-stat-card"><div class="text-stat-val" style="color:#b45309">${data.total_modified || 0}</div><div class="text-stat-lbl">修改段落</div></div>
+            <div class="text-stat-card"><div class="text-stat-val" style="color:#15803d">${data.total_added || 0}</div><div class="text-stat-lbl">新增段落</div></div>
+            <div class="text-stat-card"><div class="text-stat-val" style="color:#b91c1c">${data.total_removed || 0}</div><div class="text-stat-lbl">刪除段落</div></div>
+            <div class="text-stat-card"><div class="text-stat-val" style="color:#64748b">${data.elapsed_seconds || 0}s</div><div class="text-stat-lbl">比對耗時</div></div>
+          `;
+
+          // 渲染 AI 全文總結
+          if (data.overall_summary) {
+            textSummaryCardEl.style.display = "block";
+            textOverallSummaryEl.textContent = data.overall_summary;
+            if (data.key_takeaways && data.key_takeaways.length) {
+              textKeyTakeawaysEl.innerHTML = data.key_takeaways.map(t => `<li>${escapeHtml(t)}</li>`).join("");
+            } else {
+              textKeyTakeawaysEl.innerHTML = "";
+            }
+          }
+
+          // 渲染各段落差異卡片
+          const changes = data.changes || [];
+          if (!changes.length) {
+            textDiffListEl.innerHTML = '<div class="empty-note">兩份文件文字內容完全一致，未檢測到實質修訂。</div>';
+            return;
+          }
+
+          textDiffListEl.innerHTML = "";
+          changes.forEach(c => {
+            const card = document.createElement("div");
+            card.className = "text-diff-card";
+
+            const tagText = c.type === "modified" ? "修改" : (c.type === "added" ? "新增" : "刪除");
+            const tagClass = `text-tag text-tag-${c.type}`;
+            const pageInfo = c.page_hint || ((c.before_page && c.after_page) ? `舊版 p.${c.before_page} → 新版 p.${c.after_page}` : (c.before_page ? `舊版 p.${c.before_page}` : `新版 p.${c.after_page}`));
+            const secBadge = c.section_hint ? `<span class="text-sec-badge">${escapeHtml(c.section_hint)}</span>` : "";
+            const descHtml = c.description ? `<div style="font-size:14px;font-weight:600;color:#1e293b;margin-bottom:10px;">${escapeHtml(c.description)}</div>` : "";
+
+            let gridContent = "";
+            const bTxt = (c.before_text || "").trim();
+            const aTxt = (c.after_text || "").trim();
+            if (bTxt || aTxt) {
+              if (c.type === "modified") {
+                const { beforeHtml, afterHtml } = renderInlineDiffHtml(bTxt, aTxt);
+                gridContent = `
+                  <div class="text-diff-grid">
+                    <div class="text-diff-pane text-diff-before">
+                      <div class="text-diff-label">舊版內容</div>
+                      <div>${beforeHtml}</div>
+                    </div>
+                    <div class="text-diff-pane text-diff-after">
+                      <div class="text-diff-label">新版內容</div>
+                      <div>${afterHtml}</div>
+                    </div>
+                  </div>
+                `;
+              } else if (c.type === "added") {
+                gridContent = `
+                  <div class="text-diff-pane text-diff-after">
+                    <div class="text-diff-label">新增內容</div>
+                    <div>${escapeHtml(aTxt)}</div>
+                  </div>
+                `;
+              } else if (c.type === "removed") {
+                gridContent = `
+                  <div class="text-diff-pane text-diff-before">
+                    <div class="text-diff-label">刪除內容</div>
+                    <div>${escapeHtml(bTxt)}</div>
+                  </div>
+                `;
+              }
+            }
+
+            card.innerHTML = `
+              <div class="text-diff-head">
+                <span class="${tagClass}">${tagText}</span>
+                ${secBadge}
+                <span class="text-page-meta">${escapeHtml(pageInfo)}</span>
+                <span style="margin-left:auto;color:#a69d91;font-size:11px;font-family:monospace;"># ${c.id}</span>
+              </div>
+              ${descHtml}
+              ${gridContent}
+            `;
+            textDiffListEl.appendChild(card);
+          });
+        } catch (err) {
+          stopTextTimer(`純文字分析失敗：${err.message || err}`, true);
+        } finally {
+          analyzeBtn.disabled = false;
+          textAnalyzeBtn.disabled = false;
+        }
+      }
 
       // 「跳至最上方」按鈕顯示與隱藏及滾動邏輯
       const scrollToTopBtn = document.getElementById("scrollToTopBtn");

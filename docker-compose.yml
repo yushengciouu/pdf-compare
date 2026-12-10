@@ -5,10 +5,6 @@ x-backend: &backend-common
   env_file:
     - path: ./backend/.env
       required: false
-  environment:
-    PDF_COMPARE_STORAGE_ROOT: /var/compare
-  volumes:
-    - ./var:/var
   restart: unless-stopped
 
 services:
@@ -18,10 +14,11 @@ services:
     ports:
       - "8081:8000"
     volumes:
-      - ./var:/var
       - ./frontend:/frontend
+      - ./log:/app/log
     environment:
-      PDF_COMPARE_STORAGE_ROOT: /var/compare
       PDF_COMPARE_FRONTEND_DIR: /frontend
-      PDF_COMPARE_LLM_BASE_URL: ${PDF_COMPARE_LLM_BASE_URL:-http://192.168.39.143:8005}
-      PDF_COMPARE_LLM_MODEL: ${PDF_COMPARE_LLM_MODEL:-Qwen/Qwen3.8-27B}
+      PDF_COMPARE_LOG_DIR: /app/log
+      PDF_COMPARE_LOG_RETENTION_DAYS: 14
+      PDF_COMPARE_LLM_BASE_URL: ${PDF_COMPARE_LLM_BASE_URL:-http://ai.sigurd.com.tw:8008}
+      PDF_COMPARE_LLM_MODEL: ${PDF_COMPARE_LLM_MODEL:-qwen4-35B-A3B}
