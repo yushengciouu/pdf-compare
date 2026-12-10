@@ -475,10 +475,9 @@
       }
       .diff-img-wrap img {
         width: 100%;
+        height: auto;
         display: block;
         border-radius: 6px;
-        aspect-ratio: 3/4;
-        object-fit: contain;
         background: #eef0f4;
       }
       .diff-svg-overlay {
@@ -681,6 +680,267 @@
           grid-template-columns: 1fr;
         }
       }
+
+      /* 拖曳上傳與交換按鈕 */
+      .drop-zone {
+        transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+      }
+      .drop-zone.drag-over {
+        border-color: var(--accent) !important;
+        background: var(--accent-soft) !important;
+        box-shadow: 0 0 0 3px rgba(23, 105, 168, 0.18) !important;
+      }
+      .drop-hint {
+        font-size: 11px;
+        color: #8b95a5;
+        margin-top: 4px;
+      }
+      .swap-btn {
+        background: #f8f6f1 !important;
+        color: var(--accent-dark) !important;
+        border: 1px solid #d5cfc4 !important;
+        font-size: 12px !important;
+        font-weight: 700;
+        min-height: 32px !important;
+        padding: 4px 10px !important;
+        cursor: pointer;
+        box-shadow: none !important;
+      }
+      .swap-btn:hover {
+        background: var(--accent-soft) !important;
+        border-color: var(--accent) !important;
+      }
+
+      /* 圖文分析篩選工具列 */
+      .filter-bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin: 10px 0 12px;
+        padding: 10px 12px;
+        background: #faf8f4;
+        border: 1px solid #e4dfd7;
+        border-radius: 6px;
+      }
+      .filter-pill {
+        width: auto;
+        min-height: 30px;
+        padding: 4px 11px;
+        font-size: 12px;
+        font-weight: 700;
+        border-radius: 999px;
+        border: 1px solid #d5cfc4;
+        background: #fff;
+        color: #475569;
+        cursor: pointer;
+      }
+      .filter-pill:hover {
+        border-color: var(--accent);
+        color: var(--accent-dark);
+      }
+      .filter-pill.active {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+      }
+      .search-input {
+        width: 210px;
+        min-height: 30px;
+        padding: 4px 10px;
+        font-size: 12px;
+        border-radius: 999px;
+        border: 1px solid #d5cfc4;
+        background: #fff;
+        margin-left: auto;
+      }
+
+      /* 預覽區工具列與圖例 */
+      .browser-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin: 10px 0 12px;
+        padding: 10px 14px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 6px;
+      }
+      .browser-toolbar-group {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .tb-btn {
+        width: auto;
+        min-height: 30px;
+        padding: 4px 10px;
+        font-size: 12px;
+        font-weight: 600;
+        border-radius: 4px;
+        border: 1px solid #cbd5e1;
+        background: #fff;
+        color: #334155;
+        cursor: pointer;
+      }
+      .tb-btn:hover {
+        background: #eff6ff;
+        border-color: #93c5fd;
+      }
+      .tb-btn.active {
+        background: #1769a8;
+        border-color: #1769a8;
+        color: #fff;
+      }
+      .legend-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 12px;
+        color: #475569;
+        flex-wrap: wrap;
+      }
+      .legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .legend-swatch {
+        width: 12px;
+        height: 12px;
+        border-radius: 2px;
+        display: inline-block;
+      }
+      .analyze-browser.hide-boxes .diff-svg-overlay {
+        display: none !important;
+      }
+      .analyze-page-card.slot-hidden {
+        display: none !important;
+      }
+
+      /* 並排審閱模式（大螢幕左清單右預覽） */
+      .analyze-workspace.split-mode {
+        display: grid;
+        grid-template-columns: 400px minmax(0, 1fr);
+        gap: 18px;
+        align-items: start;
+      }
+      .analyze-workspace.split-mode .analyze-list {
+        max-height: 78vh;
+        overflow-y: auto;
+        padding-right: 4px;
+        position: sticky;
+        top: 12px;
+      }
+      .analyze-workspace.split-mode .analyze-browser {
+        margin-top: 0;
+      }
+      .analyze-workspace.split-mode .analyze-browser-grid {
+        width: 100%;
+        margin-left: 0;
+      }
+      @media (max-width: 1200px) {
+        .analyze-workspace.split-mode {
+          grid-template-columns: 1fr;
+        }
+        .analyze-workspace.split-mode .analyze-list {
+          max-height: none;
+          position: static;
+        }
+      }
+
+      /* 圖片放大檢視按鈕與 Lightbox */
+      .img-zoom-btn {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        width: auto;
+        min-height: 26px;
+        padding: 3px 8px;
+        font-size: 11px;
+        font-weight: 700;
+        border-radius: 4px;
+        border: 1px solid rgba(15, 23, 42, 0.2);
+        background: rgba(255, 255, 255, 0.9);
+        color: #1e293b;
+        cursor: pointer;
+        opacity: 0;
+        transition: opacity 0.15s ease;
+        z-index: 3;
+      }
+      .diff-img-wrap:hover .img-zoom-btn {
+        opacity: 1;
+      }
+      .lightbox-modal {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.82);
+        z-index: 2000;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+      }
+      .lightbox-modal.open {
+        display: flex;
+      }
+      .lightbox-content {
+        position: relative;
+        max-width: 92vw;
+        max-height: 92vh;
+        background: #fff;
+        border-radius: 8px;
+        padding: 12px;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .lightbox-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 13px;
+        font-weight: 700;
+        color: #1e293b;
+      }
+      .lightbox-close {
+        width: auto;
+        min-height: 28px;
+        padding: 4px 12px;
+        font-size: 12px;
+        border: 1px solid #cbd5e1;
+        border-radius: 4px;
+        background: #f8fafc;
+        color: #334155;
+        cursor: pointer;
+      }
+      .lightbox-stage {
+        overflow: auto;
+        max-height: 82vh;
+      }
+      .lightbox-stage .diff-img-wrap {
+        width: min(82vw, 980px);
+      }
+
+      /* 純文字行內差異高亮 */
+      mark.diff-del {
+        background: #fecaca;
+        color: #7f1d1d;
+        padding: 0 2px;
+        border-radius: 2px;
+        text-decoration: line-through;
+      }
+      mark.diff-ins {
+        background: #bbf7d0;
+        color: #14532d;
+        padding: 0 2px;
+        border-radius: 2px;
+        font-weight: 600;
+      }
     </style>
   </head>
   <body>
@@ -693,31 +953,39 @@
         </div>
 
         <div class="top-grid">
-          <div>
+          <div id="beforeDropZone" class="drop-zone">
             <label for="before">舊版 PDF</label>
             <input id="before" type="file" accept="application/pdf" />
             <div id="beforeMeta" class="file-meta">尚未選擇檔案</div>
+            <div class="drop-hint">可直接拖曳 PDF 至此處</div>
           </div>
-          <div>
+          <div id="afterDropZone" class="drop-zone">
             <label for="after">新版 PDF</label>
             <input id="after" type="file" accept="application/pdf" />
             <div id="afterMeta" class="file-meta">尚未選擇檔案</div>
+            <div class="drop-hint">可直接拖曳 PDF 至此處</div>
           </div>
           <div class="action-col">
             <label>&nbsp;</label>
             <div style="display:flex;flex-direction:column;gap:8px;">
               <button id="analyzeBtn" type="button" class="btn-analyze" title="使用視覺多模態模型進行逐頁圖文對照分析">🖼️ 圖文多模態分析</button>
               <button id="textAnalyzeBtn" type="button" class="btn-text-analyze" title="抽取純文字進行連續段落比對與 AI 總結，極速完成">⚡ 純文字極速比對</button>
+              <button id="swapFilesBtn" type="button" class="swap-btn" title="將已選擇的舊版與新版 PDF 對調">⇄ 對調舊／新版</button>
             </div>
           </div>
         </div>
 
         <div class="status" id="status" role="status" aria-live="polite" style="display:none">尚未開始</div>
         <div id="analyzeSection" style="margin-top: 10px; display: none;">
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
-            <button id="hideVersionBtn" type="button" style="background:#475569;min-width:0;width:auto;padding:6px 14px;font-size:13px;" onclick="toggleHideVersion()">隱藏版本號變更</button>
-            <button id="downloadReportBtn" type="button" style="background:#1769a8;min-width:0;width:auto;padding:6px 14px;font-size:13px;display:none;" onclick="downloadHtmlReport()">📥 下載 HTML 結果報告</button>
+          <div class="filter-bar">
+            <button type="button" class="filter-pill active" data-type-filter="all" onclick="setTypeFilter('all')">全部</button>
+            <button type="button" class="filter-pill" data-type-filter="added" onclick="setTypeFilter('added')">新增</button>
+            <button type="button" class="filter-pill" data-type-filter="modified" onclick="setTypeFilter('modified')">修改</button>
+            <button type="button" class="filter-pill" data-type-filter="removed" onclick="setTypeFilter('removed')">刪除</button>
+            <button id="hideVersionBtn" type="button" style="background:#475569;color:#fff;min-width:0;width:auto;min-height:30px;padding:4px 12px;font-size:12px;" onclick="toggleHideVersion()">隱藏版本號變更</button>
+            <button id="downloadReportBtn" type="button" style="background:#1769a8;color:#fff;min-width:0;width:auto;min-height:30px;padding:4px 12px;font-size:12px;display:none;" onclick="downloadHtmlReport()">📥 下載 HTML 結果報告</button>
             <span id="hideVersionHint" style="font-size:12px;color:#637083;"></span>
+            <input id="analyzeSearchInput" class="search-input" type="search" placeholder="🔍 搜尋章節、代號或關鍵字..." oninput="applyAllAnalyzeFilters()" />
           </div>
           <div id="analyzeStatus" class="empty-note">
             <div id="analyzeSpinnerRow" style="display:none" class="analyze-running">
@@ -728,17 +996,32 @@
             <span id="analyzeStatusText"></span>
           </div>
           <div id="analyzeOverall" class="analyze-overall" style="display: none;"></div>
-          <div id="analyzeList" class="analyze-list"></div>
-          <div id="analyzeBrowser" class="analyze-browser" style="display: none;">
-            <h3>前後版本對照</h3>
-            <div class="analyze-browser-grid">
-              <div class="analyze-browser-pane" id="analyzeBrowserBefore">
-                <h4>Before</h4>
-                <div id="analyzeBrowserBeforePages"></div>
+          <div id="analyzeWorkspace" class="analyze-workspace">
+            <div id="analyzeList" class="analyze-list"></div>
+            <div id="analyzeBrowser" class="analyze-browser" style="display: none;">
+              <div class="browser-toolbar">
+                <div class="browser-toolbar-group">
+                  <strong style="font-size:14px;color:var(--accent-dark);">前後版本對照</strong>
+                  <button id="onlyDiffPagesBtn" type="button" class="tb-btn" onclick="toggleOnlyDiffPages()">僅顯示差異頁</button>
+                  <button id="toggleBoxesBtn" type="button" class="tb-btn active" onclick="toggleBoxesVisibility()">顯示標記框</button>
+                  <button id="splitModeBtn" type="button" class="tb-btn" onclick="toggleSplitMode()">◫ 並排審閱</button>
+                </div>
+                <div class="legend-row">
+                  <span class="legend-item"><span class="legend-swatch" style="background:rgba(220,38,38,0.2);border:1.5px solid #dc2626;"></span>刪除</span>
+                  <span class="legend-item"><span class="legend-swatch" style="background:rgba(22,163,74,0.2);border:1.5px solid #16a34a;"></span>新增</span>
+                  <span class="legend-item"><span class="legend-swatch" style="background:rgba(202,138,4,0.2);border:1.5px solid #ca8a04;"></span>修改</span>
+                  <span class="legend-item"><span class="legend-swatch" style="background:rgba(202,138,4,0.12);border:1.5px dashed #ca8a04;"></span>視覺區塊</span>
+                </div>
               </div>
-              <div class="analyze-browser-pane" id="analyzeBrowserAfter">
-                <h4>After</h4>
-                <div id="analyzeBrowserAfterPages"></div>
+              <div class="analyze-browser-grid">
+                <div class="analyze-browser-pane" id="analyzeBrowserBefore">
+                  <h4>Before</h4>
+                  <div id="analyzeBrowserBeforePages"></div>
+                </div>
+                <div class="analyze-browser-pane" id="analyzeBrowserAfter">
+                  <h4>After</h4>
+                  <div id="analyzeBrowserAfterPages"></div>
+                </div>
               </div>
             </div>
           </div>
@@ -774,6 +1057,17 @@
           <div id="textDiffList"></div>
         </div>
       </section>
+
+      <!-- 圖片放大檢視 Lightbox -->
+      <div id="lightboxModal" class="lightbox-modal" onclick="if (event.target === this) closeLightbox();">
+        <div class="lightbox-content">
+          <div class="lightbox-head">
+            <span id="lightboxTitle">頁面放大檢視</span>
+            <button type="button" class="lightbox-close" onclick="closeLightbox()">✕ 關閉 (ESC)</button>
+          </div>
+          <div id="lightboxStage" class="lightbox-stage"></div>
+        </div>
+      </div>
 
       <!-- 跳至最上方按鈕 -->
       <button id="scrollToTopBtn" class="scroll-to-top-btn" title="跳至最上方">
@@ -1014,16 +1308,35 @@
 
           wrap.appendChild(img);
           wrap.appendChild(svg);
+
+          // 放大檢視按鈕（Lightbox）
+          const zoomBtn = document.createElement("button");
+          zoomBtn.type = "button";
+          zoomBtn.className = "img-zoom-btn";
+          zoomBtn.textContent = "🔍 放大";
+          zoomBtn.title = "放大檢視頁面與標記框";
+          zoomBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            openLightbox(imgSrc, imgAlt, boxes, slotId);
+          });
+          wrap.appendChild(zoomBtn);
           return wrap;
         }
 
+        const diffSlotSet = new Set(window.__currentDiffSlots || []);
         for (const slot of allSlots) {
           const stateText = stateLabels[slot.state] || slot.state;
+          const isDiffSlot =
+            diffSlotSet.has(Number(slot.slot)) ||
+            slot.state !== "paired" ||
+            (slot.before_text_boxes && slot.before_text_boxes.length > 0) ||
+            (slot.after_text_boxes && slot.after_text_boxes.length > 0);
 
           // Before card
           const beforeCard = document.createElement("div");
           beforeCard.className = "analyze-page-card";
           beforeCard.id = `analyze-before-slot-${slot.slot}`;
+          beforeCard.dataset.hasDiff = isDiffSlot ? "1" : "0";
           const beforeHead = document.createElement("div");
           beforeHead.className = "analyze-page-head";
           beforeHead.innerHTML = `<span>Slot ${slot.slot}</span><span>${stateText}${slot.before_page != null ? " · p." + slot.before_page : ""}</span>`;
@@ -1048,6 +1361,7 @@
           const afterCard = document.createElement("div");
           afterCard.className = "analyze-page-card";
           afterCard.id = `analyze-after-slot-${slot.slot}`;
+          afterCard.dataset.hasDiff = isDiffSlot ? "1" : "0";
           const afterHead = document.createElement("div");
           afterHead.className = "analyze-page-head";
           afterHead.innerHTML = `<span>Slot ${slot.slot}</span><span>${stateText}${slot.after_page != null ? " · p." + slot.after_page : ""}</span>`;
@@ -1070,6 +1384,7 @@
         }
 
         analyzeBrowserEl.style.display = "block";
+        applyOnlyDiffPages();
         scheduleAnalyzeSyncHeights();
         setTimeout(syncAnalyzeBrowserHeights, 300);
       }
@@ -1152,8 +1467,19 @@
 
           const pages = data.pages || [];
           const summary = data.summary || {};
+
+          // 記錄實質差異槽位清單（供「僅顯示差異頁」篩選與狀態文字使用）
+          const activeDiffSlots = [];
+          pages.forEach((p) => {
+            const chs = p.changes || [];
+            if (chs.length > 0 || p.state !== "paired") {
+              activeDiffSlots.push(Number(p.slot));
+            }
+          });
+          window.__currentDiffSlots = activeDiffSlots;
+
           stopAnalyzeTimer(
-            `LLM 分析完成：共分析 ${pages.length} 個差異頁面（候選 ${summary.candidate_pages || 0} / ${summary.total_slots || 0} 頁）`
+            `LLM 分析完成：共偵測到 ${activeDiffSlots.length} 個實質差異頁（已分析候選 ${summary.candidate_pages || 0} / 總計 ${summary.total_slots || 0} 頁）`
           );
 
           // 各頁結果
@@ -1285,6 +1611,114 @@
       });
 
       let hideVersionActive = false;
+      let currentTypeFilter = "all";
+      let onlyDiffPagesActive = false;
+      let boxesVisible = true;
+      let splitModeActive = false;
+
+      // Lightbox 放大檢視
+      function openLightbox(imgSrc, imgAlt, boxes, slotId) {
+        const modal = document.getElementById("lightboxModal");
+        const stage = document.getElementById("lightboxStage");
+        const titleEl = document.getElementById("lightboxTitle");
+        if (!modal || !stage) return;
+        titleEl.textContent = `放大檢視 · ${imgAlt}`;
+        stage.innerHTML = "";
+
+        const wrap = document.createElement("div");
+        wrap.className = "diff-img-wrap";
+        const img = document.createElement("img");
+        img.src = imgSrc;
+        img.alt = imgAlt;
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("class", "diff-svg-overlay");
+        const BOX_COLORS = {
+          removed:  { fill: "rgba(220,38,38,0.18)",  stroke: "#dc2626" },
+          added:    { fill: "rgba(22,163,74,0.18)",   stroke: "#16a34a" },
+          replaced: { fill: "rgba(202,138,4,0.18)",   stroke: "#ca8a04" },
+        };
+        img.addEventListener("load", () => {
+          if (!boxesVisible || !boxes || !boxes.length) return;
+          svg.setAttribute("viewBox", `0 0 ${img.naturalWidth} ${img.naturalHeight}`);
+          for (const box of boxes) {
+            const color = BOX_COLORS[box.type] || BOX_COLORS.replaced;
+            const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+            rect.setAttribute("x", box.x);
+            rect.setAttribute("y", box.y);
+            rect.setAttribute("width", box.w);
+            rect.setAttribute("height", box.h);
+            rect.setAttribute("fill", color.fill);
+            rect.setAttribute("stroke", color.stroke);
+            rect.setAttribute("stroke-width", "1.8");
+            rect.setAttribute("rx", "2");
+            if (box.source === "visual") rect.setAttribute("stroke-dasharray", "4 3");
+            if (box.text_before || box.text_after) {
+              const t = document.createElementNS("http://www.w3.org/2000/svg", "title");
+              t.textContent = box.type === "replaced" && box.text_before && box.text_after
+                ? `${box.text_before} → ${box.text_after}`
+                : (box.text_before || box.text_after);
+              rect.appendChild(t);
+            }
+            svg.appendChild(rect);
+          }
+        }, { once: true });
+        wrap.appendChild(img);
+        wrap.appendChild(svg);
+        stage.appendChild(wrap);
+        modal.classList.add("open");
+      }
+
+      function closeLightbox() {
+        const modal = document.getElementById("lightboxModal");
+        if (modal) modal.classList.remove("open");
+      }
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") closeLightbox();
+      });
+
+      // 預覽區工具列功能
+      function applyOnlyDiffPages() {
+        const btn = document.getElementById("onlyDiffPagesBtn");
+        if (btn) btn.classList.toggle("active", onlyDiffPagesActive);
+        document.querySelectorAll("#analyzeBrowser .analyze-page-card").forEach((card) => {
+          const hasDiff = card.dataset.hasDiff === "1";
+          card.classList.toggle("slot-hidden", onlyDiffPagesActive && !hasDiff);
+        });
+        scheduleAnalyzeSyncHeights();
+      }
+
+      function toggleOnlyDiffPages() {
+        onlyDiffPagesActive = !onlyDiffPagesActive;
+        applyOnlyDiffPages();
+      }
+
+      function toggleBoxesVisibility() {
+        boxesVisible = !boxesVisible;
+        const btn = document.getElementById("toggleBoxesBtn");
+        if (btn) {
+          btn.classList.toggle("active", boxesVisible);
+          btn.textContent = boxesVisible ? "顯示標記框" : "已隱藏標記框";
+        }
+        analyzeBrowserEl.classList.toggle("hide-boxes", !boxesVisible);
+      }
+
+      function toggleSplitMode() {
+        splitModeActive = !splitModeActive;
+        const ws = document.getElementById("analyzeWorkspace");
+        const btn = document.getElementById("splitModeBtn");
+        if (ws) ws.classList.toggle("split-mode", splitModeActive);
+        if (btn) btn.classList.toggle("active", splitModeActive);
+        scheduleAnalyzeSyncHeights();
+      }
+
+      function setTypeFilter(typeVal) {
+        currentTypeFilter = typeVal;
+        document.querySelectorAll(".filter-pill[data-type-filter]").forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.typeFilter === typeVal);
+        });
+        applyAllAnalyzeFilters();
+      }
 
       // 判斷單一 change 項目是否為版本號/日期/版權類變更
       function isVersionChangeItem(c) {
@@ -1301,37 +1735,144 @@
 
       // 重新整理每張卡片：若所有 li 都被隱藏則折疊整張卡片
       function syncCardVisibility() {
+        const kw = (document.getElementById("analyzeSearchInput")?.value || "").trim().toLowerCase();
         analyzeListEl.querySelectorAll(".analyze-item").forEach((card) => {
           const lis = card.querySelectorAll(".analyze-changes li");
-          if (!lis.length) return;
+          if (!lis.length) {
+            const matchCardText = !kw || card.textContent.toLowerCase().includes(kw);
+            card.classList.toggle("all-changes-hidden", currentTypeFilter !== "all" || !matchCardText);
+            return;
+          }
           const allHidden = Array.from(lis).every((li) => li.classList.contains("filtered-hidden"));
           card.classList.toggle("all-changes-hidden", allHidden);
         });
       }
 
+      function applyAllAnalyzeFilters() {
+        const kw = (document.getElementById("analyzeSearchInput")?.value || "").trim().toLowerCase();
+        const btn = document.getElementById("hideVersionBtn");
+        const hint = document.getElementById("hideVersionHint");
+        let versionCount = 0;
+
+        analyzeListEl.querySelectorAll(".analyze-changes li").forEach((li) => {
+          const isVersion = li.dataset.fv === "1";
+          if (isVersion) versionCount++;
+          const hideByVersion = hideVersionActive && isVersion;
+          const hideByType = currentTypeFilter !== "all" && !li.classList.contains(currentTypeFilter);
+          const hideByKw = kw && !li.textContent.toLowerCase().includes(kw);
+          li.classList.toggle("filtered-hidden", Boolean(hideByVersion || hideByType || hideByKw));
+        });
+
+        syncCardVisibility();
+        if (btn && hint) {
+          if (hideVersionActive) {
+            btn.textContent = "顯示版本號變更";
+            btn.style.background = "#0868c6";
+            hint.textContent = `已隱藏 ${versionCount} 個版本號變更`;
+          } else {
+            btn.textContent = "隱藏版本號變更";
+            btn.style.background = "#475569";
+            hint.textContent = versionCount ? `含 ${versionCount} 個版本號變更` : "";
+          }
+        }
+      }
+
       function toggleHideVersion() {
         hideVersionActive = !hideVersionActive;
-        applyHideVersion();
+        applyAllAnalyzeFilters();
       }
 
       function applyHideVersion() {
-        const btn = document.getElementById("hideVersionBtn");
-        const hint = document.getElementById("hideVersionHint");
-        let count = 0;
-        analyzeListEl.querySelectorAll(".analyze-changes li[data-fv='1']").forEach((li) => {
-          li.classList.toggle("filtered-hidden", hideVersionActive);
-          count++;
+        applyAllAnalyzeFilters();
+      }
+
+      // 拖曳上傳（Drag & Drop）與左右對調
+      function bindDropZone(zoneId, inputEl, metaEl) {
+        const zone = document.getElementById(zoneId);
+        if (!zone || !inputEl) return;
+        ["dragenter", "dragover"].forEach((evt) => {
+          zone.addEventListener(evt, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            zone.classList.add("drag-over");
+          });
         });
-        syncCardVisibility();
-        if (hideVersionActive) {
-          btn.textContent = "顯示版本號變更";
-          btn.style.background = "#0868c6";
-          hint.textContent = `已隱藏 ${count} 個版本號變更項目`;
-        } else {
-          btn.textContent = "隱藏版本號變更";
-          btn.style.background = "#475569";
-          hint.textContent = count ? `共 ${count} 個版本號變更項目` : "";
+        ["dragleave", "drop"].forEach((evt) => {
+          zone.addEventListener(evt, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            zone.classList.remove("drag-over");
+          });
+        });
+        zone.addEventListener("drop", (e) => {
+          const files = e.dataTransfer?.files;
+          if (!files || !files.length) return;
+          const pdfFile = Array.from(files).find((f) => f.name.toLowerCase().endsWith(".pdf"));
+          if (!pdfFile) {
+            setStatus("請拖曳 PDF 格式檔案", true);
+            return;
+          }
+          const dt = new DataTransfer();
+          dt.items.add(pdfFile);
+          inputEl.files = dt.files;
+          updateFileState(inputEl, metaEl);
+        });
+      }
+
+      bindDropZone("beforeDropZone", beforeInput, beforeMeta);
+      bindDropZone("afterDropZone", afterInput, afterMeta);
+
+      const swapFilesBtn = document.getElementById("swapFilesBtn");
+      if (swapFilesBtn) {
+        swapFilesBtn.addEventListener("click", () => {
+          const fBefore = beforeInput.files?.[0] || null;
+          const fAfter = afterInput.files?.[0] || null;
+          const dtB = new DataTransfer();
+          const dtA = new DataTransfer();
+          if (fAfter) dtB.items.add(fAfter);
+          if (fBefore) dtA.items.add(fBefore);
+          beforeInput.files = dtB.files;
+          afterInput.files = dtA.files;
+          updateFileState(beforeInput, beforeMeta);
+          updateFileState(afterInput, afterMeta);
+        });
+      }
+
+      // 純文字行內字詞差異高亮（LCS token diff）
+      function renderInlineDiffHtml(beforeStr, afterStr) {
+        const tokenize = (s) => s.match(/[\u4e00-\u9fff]|[A-Za-z0-9._-]+|\s+|[^\s]/g) || [];
+        const a = tokenize(beforeStr);
+        const b = tokenize(afterStr);
+        // 超長段落保護，避免 O(N*M) 影響瀏覽器流暢度
+        if (a.length * b.length > 90000) {
+          return { beforeHtml: escapeHtml(beforeStr), afterHtml: escapeHtml(afterStr) };
         }
+        const m = a.length, n = b.length;
+        const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
+        for (let i = m - 1; i >= 0; i--) {
+          for (let j = n - 1; j >= 0; j--) {
+            dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+          }
+        }
+        let i = 0, j = 0;
+        let bOut = "", aOut = "";
+        while (i < m && j < n) {
+          if (a[i] === b[j]) {
+            const esc = escapeHtml(a[i]);
+            bOut += esc;
+            aOut += esc;
+            i++; j++;
+          } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+            bOut += `<mark class="diff-del">${escapeHtml(a[i])}</mark>`;
+            i++;
+          } else {
+            aOut += `<mark class="diff-ins">${escapeHtml(b[j])}</mark>`;
+            j++;
+          }
+        }
+        while (i < m) { bOut += `<mark class="diff-del">${escapeHtml(a[i++])}</mark>`; }
+        while (j < n) { aOut += `<mark class="diff-ins">${escapeHtml(b[j++])}</mark>`; }
+        return { beforeHtml: bOut, afterHtml: aOut };
       }
 
       applyHideVersion();
@@ -1498,15 +2039,16 @@
             const aTxt = (c.after_text || "").trim();
             if (bTxt || aTxt) {
               if (c.type === "modified") {
+                const { beforeHtml, afterHtml } = renderInlineDiffHtml(bTxt, aTxt);
                 gridContent = `
                   <div class="text-diff-grid">
                     <div class="text-diff-pane text-diff-before">
                       <div class="text-diff-label">舊版內容</div>
-                      <div>${escapeHtml(bTxt)}</div>
+                      <div>${beforeHtml}</div>
                     </div>
                     <div class="text-diff-pane text-diff-after">
                       <div class="text-diff-label">新版內容</div>
-                      <div>${escapeHtml(aTxt)}</div>
+                      <div>${afterHtml}</div>
                     </div>
                   </div>
                 `;
