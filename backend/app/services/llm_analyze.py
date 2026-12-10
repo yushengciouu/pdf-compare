@@ -826,44 +826,81 @@ def _persist_renders(
     slot_to_changes: dict[int, list[dict]] | None = None,
 ) -> tuple[str, list[dict]]:
     """
-    將 before/after 已渲染的 PNG 複製到永久目錄。
-    若提供 slot_to_changes（LLM changes 清單），則用 page.search_for 標記差異位置。
-    回傳 (render_id, all_slots)。
-    render_id 格式：analyze-{uuid}，掛載在 jobs_root 下。
+    產生高解析度（preview_render_dpi，預設 150 DPI）的預覽 PNG 存入 jobs_root/{render_id}/render/，
+    讓前端以 URL 懶載入清晰圖片（避免把幾十 MB base64 塞進 JSON），
+    並同步以相同 DPI 計算精準文字/視覺差異框座標。
     """
-    render_id = f"analyze-{uuid4()}"
+    from datetime import timedelta
+    from app.services.storage import iso, utc_now, write_json
 
+    render_id = f"analyze-{uuid4()}"
+    preview_dpi = int(getattr(settings, "preview_render_dpi", 150))
+
+    job_dir = settings.jobs_root / render_id
+    out_before_dir = job_dir / "render" / "before"
+    out_after_dir = job_dir / "render" / "after"
+    out_before_dir.mkdir(parents=True, exist_ok=True)
+    out_after_dir.mkdir(parents=True, exist_ok=True)
+
+    # 寫入 meta.json 讓既有 cleanup_expired_jobs 排程在保留期滿後自動清理
+    created_at = utc_now()
+    expires_at = created_at + timedelta(hours=settings.retention_hours)
+    write_json(
+        job_dir / "meta.json",
+        {
+            "job_id": render_id,
+            "mode": "analyze_preview",
+            "status": "done",
+            "created_at": iso(created_at),
+            "expires_at": iso(expires_at),
+        },
+    )
+
+    # 渲染高解析度預覽圖（若無 PDF 來源才退回複製 72 DPI 縮圖）
+    used_dpi = float(preview_dpi)
+    if before_pdf is not None and before_pdf.exists():
+        render_pdf_pages(before_pdf, out_before_dir, preview_dpi)
+    else:
+        used_dpi = float(settings.llm_analyze_dpi)
+        for p in before_render_dir.glob("*.png"):
+            shutil.copy2(p, out_before_dir / p.name)
+
+    if after_pdf is not None and after_pdf.exists():
+        render_pdf_pages(after_pdf, out_after_dir, preview_dpi)
+    else:
+        for p in after_render_dir.glob("*.png"):
+            shutil.copy2(p, out_after_dir / p.name)
+
+    api_prefix = settings.api_prefix.rstrip("/")
     all_slots: list[dict] = []
     for entry in sorted(all_pages, key=lambda x: int(x["slot"])):
         bp = entry.get("before_page")
         ap = entry.get("after_page")
 
-        before_image = None
-        if bp is not None:
-            img_file = before_render_dir / f"{int(bp):04d}.png"
-            if img_file.exists():
-                raw = img_file.read_bytes()
-                before_image = f"data:image/png;base64,{base64.b64encode(raw).decode('ascii')}"
+        before_png_path = (
+            out_before_dir / f"{int(bp):04d}.png" if bp is not None else None
+        )
+        after_png_path = (
+            out_after_dir / f"{int(ap):04d}.png" if ap is not None else None
+        )
 
-        after_image = None
-        if ap is not None:
-            img_file = after_render_dir / f"{int(ap):04d}.png"
-            if img_file.exists():
-                raw = img_file.read_bytes()
-                after_image = f"data:image/png;base64,{base64.b64encode(raw).decode('ascii')}"
+        before_image = (
+            f"{api_prefix}/compare/render/{render_id}/before/{int(bp)}"
+            if before_png_path is not None and before_png_path.exists()
+            else None
+        )
+        after_image = (
+            f"{api_prefix}/compare/render/{render_id}/after/{int(ap)}"
+            if after_png_path is not None and after_png_path.exists()
+            else None
+        )
 
-        # 根據 LLM changes 在 PDF 文字層搜尋差異位置（優先使用 quote，退回 regex，無文字時退回視覺差異）
+        # 根據 LLM changes 在 PDF 文字層搜尋差異位置（使用與預覽圖一致的 used_dpi）
         before_text_boxes: list[dict] = []
         after_text_boxes: list[dict] = []
         slot_no = int(entry["slot"])
         changes = (slot_to_changes or {}).get(slot_no, [])
         state = entry.get("state", "paired")
-        before_png_path = (
-            before_render_dir / f"{int(bp):04d}.png" if bp is not None else None
-        )
-        after_png_path = (
-            after_render_dir / f"{int(ap):04d}.png" if ap is not None else None
-        )
         if before_pdf is not None and after_pdf is not None and changes:
             try:
                 diff_result = search_changes_boxes(
@@ -872,7 +909,7 @@ def _persist_renders(
                     before_page_index=int(bp) - 1 if bp is not None else -1,
                     after_page_index=int(ap) - 1 if ap is not None else -1,
                     changes=changes,
-                    dpi=float(settings.llm_analyze_dpi),
+                    dpi=used_dpi,
                     state=state,
                     before_png=before_png_path,
                     after_png=after_png_path,

@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 
 from app.core.config import Settings, get_settings
 from app.models.schemas import (
@@ -204,6 +205,36 @@ async def run_pure_text_analyze(
     finally:
         shutil.rmtree(temp_dir, ignore_errors=True)
 
+
+
+@router.get("/render/{render_id}/{side}/{page_no}")
+def get_analyze_preview_image(
+    render_id: str,
+    side: str,
+    page_no: int,
+    settings: Settings = Depends(get_settings),
+):
+    """提供 LLM 分析高解析度（150 DPI）預覽頁面 PNG，支援瀏覽器快取與懶載入。"""
+    if (
+        not render_id.startswith("analyze-")
+        or "/" in render_id
+        or "\\" in render_id
+        or ".." in render_id
+    ):
+        raise HTTPException(status_code=400, detail="無效的 render_id")
+    if side not in ("before", "after"):
+        raise HTTPException(status_code=400, detail="無效的側別參數")
+    if page_no < 1:
+        raise HTTPException(status_code=400, detail="無效的頁碼")
+
+    img_path = settings.jobs_root / render_id / "render" / side / f"{page_no:04d}.png"
+    if not img_path.exists():
+        raise HTTPException(status_code=404, detail="找不到預覽圖片")
+    return FileResponse(
+        img_path,
+        media_type="image/png",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
 
 
 @router.get("/{job_id}", response_model=CompareStatusResponse)

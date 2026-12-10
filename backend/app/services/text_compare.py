@@ -594,6 +594,32 @@ def run_pure_text_compare(
     }
 
 
+def _render_inline_diff_html(before_str: str, after_str: str) -> tuple[str, str]:
+    """與前端一致的行內字詞差異高亮（紅底刪除線 / 綠底粗體），供離線純文字 HTML 報告使用。"""
+    tok_re = re.compile(r"[\u4e00-\u9fff]|[A-Za-z0-9._-]+|\s+|[^\s]")
+    a = tok_re.findall(before_str)
+    b = tok_re.findall(after_str)
+    if len(a) * len(b) > 90000:
+        return html.escape(before_str), html.escape(after_str)
+
+    sm = SequenceMatcher(None, a, b, autojunk=False)
+    b_parts: list[str] = []
+    a_parts: list[str] = []
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        if tag == "equal":
+            seg = html.escape("".join(a[i1:i2]))
+            b_parts.append(seg)
+            a_parts.append(seg)
+        elif tag == "delete":
+            b_parts.append(f'<mark class="diff-del">{html.escape("".join(a[i1:i2]))}</mark>')
+        elif tag == "insert":
+            a_parts.append(f'<mark class="diff-ins">{html.escape("".join(b[j1:j2]))}</mark>')
+        elif tag == "replace":
+            b_parts.append(f'<mark class="diff-del">{html.escape("".join(a[i1:i2]))}</mark>')
+            a_parts.append(f'<mark class="diff-ins">{html.escape("".join(b[j1:j2]))}</mark>')
+    return "".join(b_parts), "".join(a_parts)
+
+
 def generate_text_diff_html_report(
     before_filename: str,
     after_filename: str,
@@ -625,10 +651,11 @@ def generate_text_diff_html_report(
 
         if b_txt or a_txt:
             if c_type == "modified":
+                b_html, a_html = _render_inline_diff_html(b_txt, a_txt)
                 body_html = f'''
                 <div class="diff-block">
-                  <div class="diff-pane diff-before"><div class="diff-label">舊版原文依據</div><div class="diff-text">{html.escape(b_txt)}</div></div>
-                  <div class="diff-pane diff-after"><div class="diff-label">新版原文依據</div><div class="diff-text">{html.escape(a_txt)}</div></div>
+                  <div class="diff-pane diff-before"><div class="diff-label">舊版原文依據</div><div class="diff-text">{b_html}</div></div>
+                  <div class="diff-pane diff-after"><div class="diff-label">新版原文依據</div><div class="diff-text">{a_html}</div></div>
                 </div>
                 '''
             elif c_type == "added":
@@ -738,6 +765,9 @@ def generate_text_diff_html_report(
     .diff-before {{ background: #fff5f5; border: 1px solid #fed7d7; color: #9b2c2c; }}
     .diff-after {{ background: #f0fff4; border: 1px solid #c6f6d5; color: #22543d; }}
     .diff-label {{ font-size: 11px; font-weight: 800; text-transform: uppercase; margin-bottom: 6px; opacity: 0.8; }}
+    .diff-text {{ white-space: pre-wrap; word-break: break-word; }}
+    mark.diff-del {{ background: #fecaca; color: #7f1d1d; padding: 0 2px; border-radius: 2px; text-decoration: line-through; }}
+    mark.diff-ins {{ background: #bbf7d0; color: #14532d; padding: 0 2px; border-radius: 2px; font-weight: 600; }}
     .empty-state {{ text-align: center; padding: 48px; color: var(--muted); background: var(--card); border-radius: 12px; border: 1px dashed var(--border); }}
     .footer {{ text-align: center; font-size: 12px; color: #94a3b8; margin-top: 36px; padding-top: 16px; border-top: 1px solid var(--border); }}
     @media (max-width: 768px) {{

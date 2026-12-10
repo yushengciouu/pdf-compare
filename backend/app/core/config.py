@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     llm_max_tokens: int = 16384
     llm_temperature: float = 0.2
     llm_analyze_dpi: int = 72  # 傳給 LLM 的縮圖解析度，越低 token 越少
+    preview_render_dpi: int = 150  # 前端預覽與標記框解析度（與 LLM 72 DPI 解耦，字體更銳利）
     llm_timeout_sec: int = 600  # 單次 LLM 請求逾時秒數
     llm_debug_dump: bool = False  # 是否儲存 LLM 除錯截圖與 prompt（預設關閉，不留硬碟殘留）
 
