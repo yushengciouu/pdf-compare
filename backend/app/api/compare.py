@@ -28,6 +28,7 @@ from app.services.storage import (
 from app.services.llm_analyze import build_analyze_report
 from app.services.prefilter import Thresholds
 from app.services.html_report import generate_html_report, save_html_report
+from app.services.render import get_page_count
 from app.services.text_compare import generate_text_diff_html_report, run_pure_text_compare
 from app.workers.tasks import run_compare_job
 
@@ -107,6 +108,12 @@ async def _execute_llm_analyze(
         after_path = temp_dir / "after.pdf"
         await _save_upload(before, before_path, max_bytes)
         await _save_upload(after, after_path, max_bytes)
+
+        if get_page_count(before_path) > settings.max_pages or get_page_count(after_path) > settings.max_pages:
+            raise HTTPException(
+                status_code=413,
+                detail=f"PDF 頁數超過限制（單檔上限 {settings.max_pages} 頁）",
+            )
 
         thresholds = Thresholds(
             image=max(0.0, min(1.0, image_threshold)),
@@ -264,6 +271,12 @@ async def run_pure_text_analyze(
         after_path = temp_dir / "after.pdf"
         await _save_upload(before, before_path, max_bytes)
         await _save_upload(after, after_path, max_bytes)
+
+        if get_page_count(before_path) > settings.max_pages or get_page_count(after_path) > settings.max_pages:
+            raise HTTPException(
+                status_code=413,
+                detail=f"PDF 頁數超過限制（單檔上限 {settings.max_pages} 頁）",
+            )
 
         result = run_pure_text_compare(before_path, after_path, settings)
         result["before_filename"] = before.filename or "before.pdf"

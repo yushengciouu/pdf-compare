@@ -13,8 +13,8 @@ class Settings(BaseSettings):
     storage_root: Path = Path(tempfile.gettempdir()) / "pdf_compare"
     frontend_dir: Path | None = None
     jobs_dir_name: str = "jobs"
-    max_pdf_mb: int = 50
-    max_pages: int = 200
+    max_pdf_mb: int = 20
+    max_pages: int = 70
     retention_hours: int = 24
 
     render_dpi: int = 240

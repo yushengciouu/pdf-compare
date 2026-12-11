@@ -1158,7 +1158,7 @@
       const afterMeta = document.getElementById("afterMeta");
       const statusEl = document.getElementById("status");
       const analyzeBtn = document.getElementById("analyzeBtn");
-      const MAX_FILE_SIZE = 50 * 1024 * 1024;
+      const MAX_FILE_SIZE = 20 * 1024 * 1024;
       const analyzeSectionEl = document.getElementById("analyzeSection");
       const analyzeSpinnerRowEl = document.getElementById("analyzeSpinnerRow");
       const analyzeTimerTextEl = document.getElementById("analyzeTimerText");
@@ -1235,7 +1235,7 @@
       function validateFile(file) {
         if (!file) return "尚未選擇檔案";
         if (!file.name.toLowerCase().endsWith(".pdf")) return "請選擇 PDF 檔案";
-        if (file.size > MAX_FILE_SIZE) return "檔案超過 50 MB 上限";
+        if (file.size > MAX_FILE_SIZE) return "檔案超過 20 MB 上限";
         return `${file.name} · ${formatFileSize(file.size)}`;
       }
 
@@ -1490,7 +1490,7 @@
         const before = beforeInput.files?.[0];
         const after = afterInput.files?.[0];
         if (!before || !after || analyzeBtn.disabled) {
-          setStatus("請先選擇兩份未超過 50 MB 的 PDF", true);
+          setStatus("請先選擇兩份未超過 20 MB 的 PDF", true);
           return;
         }
 
@@ -1975,7 +1975,7 @@
         const before = beforeInput.files?.[0];
         const after = afterInput.files?.[0];
         if (!before || !after || textAnalyzeBtn.disabled) {
-          setStatus("請先選擇兩份未超過 50 MB 的 PDF", true);
+          setStatus("請先選擇兩份未超過 20 MB 的 PDF", true);
           return;
         }
 
