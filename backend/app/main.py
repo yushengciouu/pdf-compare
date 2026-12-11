@@ -96,12 +96,12 @@ if frontend_dir is not None and frontend_dir.exists():
     app.mount("/ui", StaticFiles(directory=frontend_dir, html=True), name="ui")
 
 
-@app.get("/health")
+@app.get("/health", tags=["system"], summary="服務健康檢查")
 def health() -> dict:
     return {"status": "ok"}
 
 
-@app.get("/", response_model=None)
+@app.get("/", response_model=None, include_in_schema=False)
 def root():
     if frontend_dir is not None:
         index = frontend_dir / "index.html"

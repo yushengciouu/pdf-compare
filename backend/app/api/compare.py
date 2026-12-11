@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 
 from app.core.config import Settings, get_settings
 from app.models.schemas import (
@@ -60,7 +60,7 @@ def _validate_pdf(upload: UploadFile) -> None:
         raise HTTPException(status_code=400, detail="只接受 PDF 檔案")
 
 
-@router.post("", response_model=CompareCreateResponse)
+@router.post("", response_model=CompareCreateResponse, include_in_schema=False)
 async def create_compare_job(
     before: Annotated[UploadFile, File(...)],
     after: Annotated[UploadFile, File(...)],
@@ -81,29 +81,17 @@ async def create_compare_job(
     return CompareCreateResponse(job_id=job_id, status="queued", mode=mode)
 
 
-@router.post("/analyze", response_model=AnalyzeResponse)
-async def run_llm_analyze(
-    before: Annotated[UploadFile, File(...)],
-    after: Annotated[UploadFile, File(...)],
-    image_threshold: Annotated[float, Form()] = 0.005,
-    text_threshold: Annotated[float, Form()] = 0.05,
-    min_candidates: Annotated[int, Form()] = 6,
-    neighbor_window: Annotated[int, Form()] = 1,
-    model: Annotated[str | None, Form()] = None,
-    settings: Settings = Depends(get_settings),
-) -> AnalyzeResponse:
-    """
-    LLM 全自動分析端點。
-
-    流程：
-    1. 接收兩份 PDF
-    2. 執行 prefilter，找出差異候選頁
-    3. 對每個候選頁附上 before/after 截圖 + 文字 diff
-    4. 一次送入 vLLM（Gemma4）進行分析
-    5. 回傳結構化 JSON，每頁含：summary / changes
-
-    注意：此端點會直接呼叫 LLM，需要 LLM 服務可用，且耗時較長。
-    """
+async def _execute_llm_analyze(
+    before: UploadFile,
+    after: UploadFile,
+    image_threshold: float,
+    text_threshold: float,
+    min_candidates: int,
+    neighbor_window: int,
+    model: str,
+    settings: Settings,
+) -> dict:
+    """執行 PDF 驗證、預篩、多模態 LLM 分析並產生離線 HTML 報告。"""
     _validate_pdf(before)
     _validate_pdf(after)
 
@@ -144,14 +132,110 @@ async def run_llm_analyze(
         except Exception as e:
             logger.error("Failed to generate or save HTML report: %s", e)
 
-        return AnalyzeResponse.model_validate(result)
+        return result
     except RuntimeError as e:
         raise HTTPException(status_code=502, detail=str(e))
     finally:
         shutil.rmtree(temp_dir, ignore_errors=True)
 
 
-@router.post("/text-analyze", response_model=TextCompareResponse)
+@router.post(
+    "/analyze",
+    response_model=AnalyzeResponse,
+    summary="圖文多模態 PDF 差異比對",
+)
+async def run_llm_analyze(
+    before: Annotated[
+        UploadFile,
+        File(description="舊版 PDF 檔案（比較基準，建議依檔名版本號或日期較舊者填入）"),
+    ],
+    after: Annotated[
+        UploadFile,
+        File(description="新版 PDF 檔案（變更後版本，建議依檔名版本號或日期較新者填入）"),
+    ],
+    image_threshold: Annotated[float, Form(description="影像差異預篩門檻（0~1）")] = 0.005,
+    text_threshold: Annotated[float, Form(description="文字差異預篩門檻（0~1）")] = 0.05,
+    min_candidates: Annotated[int, Form(description="最少送入模型分析的候選頁數")] = 6,
+    neighbor_window: Annotated[int, Form(description="新增/刪除頁前後納入檢查的鄰近頁數")] = 1,
+    model: Annotated[str, Form(description="指定 LLM 模型名稱（留空使用伺服器預設）")] = "",
+    settings: Settings = Depends(get_settings),
+) -> AnalyzeResponse:
+    """
+    圖文多模態 PDF 版本差異比對端點。
+
+    流程：
+    1. 接收舊版（`before`）與新版（`after`）兩份 PDF（單檔上限 50 MB / 200 頁）
+    2. 執行智慧頁面配對與候選頁預篩（含正文數值變動偵測）
+    3. 將差異候選頁（截圖 + 文字 diff）送入視覺多模態 LLM 進行實質內容分析
+    4. 產生 150 DPI WebP 預覽圖、Word-Level Diff 差異標記框與完整離線互動式 HTML 報告（`report_html`）
+
+    建議呼叫端 HTTP Client `timeout` 至少設定為 180~300 秒。
+    """
+    result = await _execute_llm_analyze(
+        before=before,
+        after=after,
+        image_threshold=image_threshold,
+        text_threshold=text_threshold,
+        min_candidates=min_candidates,
+        neighbor_window=neighbor_window,
+        model=model,
+        settings=settings,
+    )
+    return AnalyzeResponse.model_validate(result)
+
+
+@router.post(
+    "/analyze/html",
+    response_class=Response,
+    summary="圖文多模態 PDF 差異比對（直接回傳 HTML 報告檔案）",
+    responses={
+        200: {
+            "content": {"text/html": {}},
+            "description": "完整可離線開啟的互動式 HTML 差異報告檔案",
+        }
+    },
+)
+async def run_llm_analyze_html(
+    before: Annotated[
+        UploadFile,
+        File(description="舊版 PDF 檔案（比較基準，建議依檔名版本號或日期較舊者填入）"),
+    ],
+    after: Annotated[
+        UploadFile,
+        File(description="新版 PDF 檔案（變更後版本，建議依檔名版本號或日期較新者填入）"),
+    ],
+    image_threshold: Annotated[float, Form(description="影像差異預篩門檻（0~1）")] = 0.005,
+    text_threshold: Annotated[float, Form(description="文字差異預篩門檻（0~1）")] = 0.05,
+    min_candidates: Annotated[int, Form(description="最少送入模型分析的候選頁數")] = 6,
+    neighbor_window: Annotated[int, Form(description="新增/刪除頁前後納入檢查的鄰近頁數")] = 1,
+    model: Annotated[str, Form(description="指定 LLM 模型名稱（留空使用伺服器預設）")] = "",
+    settings: Settings = Depends(get_settings),
+) -> Response:
+    """
+    與 `POST /api/compare/analyze` 使用相同的比對流程與參數，
+    但直接回傳可離線開啟的 `.html` 報告檔案（`Content-Type: text/html; charset=utf-8`）。
+    """
+    result = await _execute_llm_analyze(
+        before=before,
+        after=after,
+        image_threshold=image_threshold,
+        text_threshold=text_threshold,
+        min_candidates=min_candidates,
+        neighbor_window=neighbor_window,
+        model=model,
+        settings=settings,
+    )
+    if not result.get("report_html"):
+        raise HTTPException(status_code=500, detail="HTML 報告產生失敗")
+    filename = result.get("report_filename") or "pdf_compare_report.html"
+    return Response(
+        content=result["report_html"],
+        media_type="text/html; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.post("/text-analyze", response_model=TextCompareResponse, include_in_schema=False)
 async def run_pure_text_analyze(
     before: Annotated[UploadFile, File(...)],
     after: Annotated[UploadFile, File(...)],
@@ -207,7 +291,7 @@ async def run_pure_text_analyze(
 
 
 
-@router.get("/render/{render_id}/{side}/{page_no}")
+@router.get("/render/{render_id}/{side}/{page_no}", include_in_schema=False)
 def get_analyze_preview_image(
     render_id: str,
     side: str,
@@ -245,7 +329,7 @@ def get_analyze_preview_image(
     raise HTTPException(status_code=404, detail="找不到預覽圖片")
 
 
-@router.get("/{job_id}", response_model=CompareStatusResponse)
+@router.get("/{job_id}", response_model=CompareStatusResponse, include_in_schema=False)
 def get_compare_job(
     job_id: str, settings: Settings = Depends(get_settings)
 ) -> CompareStatusResponse:
@@ -265,7 +349,7 @@ def get_compare_job(
     )
 
 
-@router.get("/{job_id}/pages/{page_no}", response_model=ComparePageResponse)
+@router.get("/{job_id}/pages/{page_no}", response_model=ComparePageResponse, include_in_schema=False)
 def get_compare_page(
     job_id: str, page_no: int, settings: Settings = Depends(get_settings)
 ) -> ComparePageResponse:
@@ -343,7 +427,7 @@ def get_compare_page(
     return ComparePageResponse.model_validate(payload)
 
 
-@router.get("/{job_id}/pages")
+@router.get("/{job_id}/pages", include_in_schema=False)
 def list_compare_pages(job_id: str, settings: Settings = Depends(get_settings)) -> dict:
     job_root = _job_root(settings, job_id)
     if not job_root.exists():
@@ -411,7 +495,7 @@ def list_compare_pages(job_id: str, settings: Settings = Depends(get_settings)) 
     return {"pages": pages, "total": len(pages)}
 
 
-@router.delete("/{job_id}")
+@router.delete("/{job_id}", include_in_schema=False)
 def delete_job(job_id: str, settings: Settings = Depends(get_settings)) -> dict:
     job_root = _job_root(settings, job_id)
     if not job_root.exists():
@@ -421,7 +505,7 @@ def delete_job(job_id: str, settings: Settings = Depends(get_settings)) -> dict:
     return {"ok": True}
 
 
-@router.post("/{job_id}/cancel")
+@router.post("/{job_id}/cancel", include_in_schema=False)
 def cancel_job(job_id: str, settings: Settings = Depends(get_settings)) -> dict:
     meta = load_meta(settings, job_id)
     if not meta:
@@ -436,7 +520,7 @@ def cancel_job(job_id: str, settings: Settings = Depends(get_settings)) -> dict:
     return {"ok": True, "status": "cancelling"}
 
 
-@router.post("/maintenance/cleanup")
+@router.post("/maintenance/cleanup", include_in_schema=False)
 def cleanup_jobs(settings: Settings = Depends(get_settings)) -> dict:
     return cleanup_expired_jobs(settings)
 
