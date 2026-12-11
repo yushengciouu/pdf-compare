@@ -227,14 +227,22 @@ def get_analyze_preview_image(
     if page_no < 1:
         raise HTTPException(status_code=400, detail="無效的頁碼")
 
-    img_path = settings.jobs_root / render_id / "render" / side / f"{page_no:04d}.png"
-    if not img_path.exists():
-        raise HTTPException(status_code=404, detail="找不到預覽圖片")
-    return FileResponse(
-        img_path,
-        media_type="image/png",
-        headers={"Cache-Control": "public, max-age=86400"},
-    )
+    side_dir = settings.jobs_root / render_id / "render" / side
+    webp_path = side_dir / f"{page_no:04d}.webp"
+    if webp_path.exists():
+        return FileResponse(
+            webp_path,
+            media_type="image/webp",
+            headers={"Cache-Control": "public, max-age=86400"},
+        )
+    png_path = side_dir / f"{page_no:04d}.png"
+    if png_path.exists():
+        return FileResponse(
+            png_path,
+            media_type="image/png",
+            headers={"Cache-Control": "public, max-age=86400"},
+        )
+    raise HTTPException(status_code=404, detail="找不到預覽圖片")
 
 
 @router.get("/{job_id}", response_model=CompareStatusResponse)

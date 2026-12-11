@@ -856,17 +856,19 @@ def _persist_renders(
         },
     )
 
-    # 渲染高解析度預覽圖（若無 PDF 來源才退回複製 72 DPI 縮圖）
+    # 渲染高解析度 WebP 預覽圖（兼顧 150 DPI 清晰度與極小體積；無 PDF 來源才退回複製 72 DPI PNG）
     used_dpi = float(preview_dpi)
+    preview_ext = "webp"
     if before_pdf is not None and before_pdf.exists():
-        render_pdf_pages(before_pdf, out_before_dir, preview_dpi)
+        render_pdf_pages(before_pdf, out_before_dir, preview_dpi, image_format="webp", quality=82)
     else:
         used_dpi = float(settings.llm_analyze_dpi)
+        preview_ext = "png"
         for p in before_render_dir.glob("*.png"):
             shutil.copy2(p, out_before_dir / p.name)
 
     if after_pdf is not None and after_pdf.exists():
-        render_pdf_pages(after_pdf, out_after_dir, preview_dpi)
+        render_pdf_pages(after_pdf, out_after_dir, preview_dpi, image_format="webp", quality=82)
     else:
         for p in after_render_dir.glob("*.png"):
             shutil.copy2(p, out_after_dir / p.name)
@@ -878,10 +880,10 @@ def _persist_renders(
         ap = entry.get("after_page")
 
         before_png_path = (
-            out_before_dir / f"{int(bp):04d}.png" if bp is not None else None
+            out_before_dir / f"{int(bp):04d}.{preview_ext}" if bp is not None else None
         )
         after_png_path = (
-            out_after_dir / f"{int(ap):04d}.png" if ap is not None else None
+            out_after_dir / f"{int(ap):04d}.{preview_ext}" if ap is not None else None
         )
 
         before_image = (

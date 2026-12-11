@@ -1262,9 +1262,6 @@
           const browser = document.getElementById("analyzeBrowser");
           if (!browser) return;
           browser.style.display = "";
-          if (!splitModeActive) {
-            browser.scrollIntoView({ behavior: "smooth", block: "start" });
-          }
 
           const row = document.getElementById(`analyze-slot-row-${slotId}`);
           if (!row || !analyzeBrowserScrollEl) return;
@@ -1288,22 +1285,18 @@
             });
           }
 
-          const scrollToTarget = (behavior = "smooth") => {
-            const headerH = analyzeBrowserScrollEl.querySelector(".slot-row-header")?.offsetHeight || 36;
-            const scrollRect = analyzeBrowserScrollEl.getBoundingClientRect();
-            const targetEl = matchedRects[0] || row;
-            const targetRect = targetEl.getBoundingClientRect();
-            const extraOffset = matchedRects[0] ? Math.round(analyzeBrowserScrollEl.clientHeight * 0.25) : (headerH + 8);
-            const targetTop = targetRect.top - scrollRect.top + analyzeBrowserScrollEl.scrollTop - extraOffset;
-            analyzeBrowserScrollEl.scrollTo({
-              top: Math.max(0, targetTop),
-              behavior,
-            });
-          };
+          // 先同步設定內部捲動容器位置，避免與 window.scrollIntoView 兩個 smooth 動畫互相取消
+          const headerH = analyzeBrowserScrollEl.querySelector(".slot-row-header")?.offsetHeight || 36;
+          const scrollRect = analyzeBrowserScrollEl.getBoundingClientRect();
+          const targetEl = matchedRects[0] || row;
+          const targetRect = targetEl.getBoundingClientRect();
+          const extraOffset = matchedRects[0] ? Math.round(analyzeBrowserScrollEl.clientHeight * 0.25) : (headerH + 8);
+          const targetTop = targetRect.top - scrollRect.top + analyzeBrowserScrollEl.scrollTop - extraOffset;
+          analyzeBrowserScrollEl.scrollTop = Math.max(0, targetTop);
 
-          scrollToTarget("smooth");
-          // 若上方仍有圖片剛完成解碼撐開高度，延遲微調一次確保精準停在目標處
-          setTimeout(() => scrollToTarget("instant"), 280);
+          if (!splitModeActive) {
+            browser.scrollIntoView({ behavior: "smooth", block: "start" });
+          }
 
           row.classList.add("slot-row-active");
           setTimeout(() => row.classList.remove("slot-row-active"), 1800);

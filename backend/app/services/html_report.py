@@ -34,12 +34,13 @@ def get_log_dir(settings: Settings) -> Path:
 
 
 def _load_image_base64(img_path: Path) -> str | None:
-    """讀取本機 PNG 圖檔並轉換為 Base64 Data URI。"""
+    """讀取本機 WebP / PNG 圖檔並轉換為對應的 Base64 Data URI。"""
     try:
         if img_path.exists() and img_path.is_file():
             raw = img_path.read_bytes()
             encoded = base64.b64encode(raw).decode("ascii")
-            return f"data:image/png;base64,{encoded}"
+            mime = "image/webp" if img_path.suffix.lower() == ".webp" else "image/png"
+            return f"data:{mime};base64,{encoded}"
     except Exception as e:
         logger.warning("Failed to read image %s as base64: %s", img_path, e)
     return None
@@ -215,10 +216,16 @@ def generate_html_report(
             after_b64 = None
 
         if not before_b64 and settings is not None and render_id and bp is not None:
-            p_path = settings.jobs_root / render_id / "render" / "before" / f"{int(bp):04d}.png"
+            b_dir = settings.jobs_root / render_id / "render" / "before"
+            p_path = b_dir / f"{int(bp):04d}.webp"
+            if not p_path.exists():
+                p_path = b_dir / f"{int(bp):04d}.png"
             before_b64 = _load_image_base64(p_path)
         if not after_b64 and settings is not None and render_id and ap is not None:
-            p_path = settings.jobs_root / render_id / "render" / "after" / f"{int(ap):04d}.png"
+            a_dir = settings.jobs_root / render_id / "render" / "after"
+            p_path = a_dir / f"{int(ap):04d}.webp"
+            if not p_path.exists():
+                p_path = a_dir / f"{int(ap):04d}.png"
             after_b64 = _load_image_base64(p_path)
 
         before_boxes = entry.get("before_text_boxes") or []
@@ -236,7 +243,7 @@ def generate_html_report(
 
         before_img_tag = (
             f'<div class="diff-img-wrap" id="wrap-before-{slot_no}">'
-            f'<img src="{before_b64}" alt="before slot {slot_no}" onload="drawBoxes(\'before\', {slot_no})" />'
+            f'<img src="{before_b64}" alt="before slot {slot_no}" />'
             f'<svg class="diff-svg-overlay" id="svg-before-{slot_no}"></svg>'
             f'<button type="button" class="img-zoom-btn" onclick="openLightbox(\'before\', {slot_no})">🔍 放大</button>'
             f"</div>"
@@ -245,7 +252,7 @@ def generate_html_report(
         )
         after_img_tag = (
             f'<div class="diff-img-wrap" id="wrap-after-{slot_no}">'
-            f'<img src="{after_b64}" alt="after slot {slot_no}" onload="drawBoxes(\'after\', {slot_no})" />'
+            f'<img src="{after_b64}" alt="after slot {slot_no}" />'
             f'<svg class="diff-svg-overlay" id="svg-after-{slot_no}"></svg>'
             f'<button type="button" class="img-zoom-btn" onclick="openLightbox(\'after\', {slot_no})">🔍 放大</button>'
             f"</div>"
@@ -738,6 +745,37 @@ def generate_html_report(
       padding-top: 14px;
       border-top: 1px solid var(--border);
     }}
+    .scroll-to-top-btn {{
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      border-radius: 50%;
+      background: rgba(23, 105, 168, 0.92);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 18px rgba(16, 61, 98, 0.25);
+      backdrop-filter: blur(6px);
+      cursor: pointer;
+      z-index: 1000;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.25s ease, visibility 0.25s ease, transform 0.2s ease, background 0.2s ease;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      outline: none;
+    }}
+    .scroll-to-top-btn.show {{
+      opacity: 1;
+      visibility: visible;
+    }}
+    .scroll-to-top-btn:hover {{
+      transform: translateY(-4px);
+      background: #06509b;
+    }}
   </style>
 </head>
 <body>
@@ -792,6 +830,12 @@ def generate_html_report(
       <div id="lightboxStage" class="lightbox-stage"></div>
     </div>
   </div>
+
+  <button id="scrollToTopBtn" class="scroll-to-top-btn" title="跳至最上方" onclick="window.scrollTo({{ top: 0, behavior: 'smooth' }})">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="18 15 12 9 6 15"></polyline>
+    </svg>
+  </button>
 
   <script>
     const slotsBoxes = {slots_box_json};
@@ -871,12 +915,14 @@ def generate_html_report(
       const browser = document.getElementById("analyzeBrowser");
       const scrollEl = document.getElementById("analyzeBrowserScroll");
       if (!browser || !scrollEl) return;
-      if (!splitModeActive) {{
-        browser.scrollIntoView({{ behavior: "smooth", block: "start" }});
-      }}
+
       const row = document.getElementById(`analyze-slot-row-${{slotId}}`);
       if (!row) return;
       row.classList.remove("slot-hidden");
+
+      // 確保該槽位的 SVG 框已繪製完成
+      drawBoxes("before", slotId);
+      drawBoxes("after", slotId);
 
       let matchedRects = [];
       if (changeIdx !== null && changeIdx !== undefined) {{
@@ -894,18 +940,19 @@ def generate_html_report(
         }});
       }}
 
-      const scrollToTarget = (behavior = "smooth") => {{
-        const headerH = scrollEl.querySelector(".slot-row-header")?.offsetHeight || 36;
-        const scrollRect = scrollEl.getBoundingClientRect();
-        const targetEl = matchedRects[0] || row;
-        const targetRect = targetEl.getBoundingClientRect();
-        const extraOffset = matchedRects[0] ? Math.round(scrollEl.clientHeight * 0.25) : (headerH + 8);
-        const targetTop = targetRect.top - scrollRect.top + scrollEl.scrollTop - extraOffset;
-        scrollEl.scrollTo({{ top: Math.max(0, targetTop), behavior }});
-      }};
+      // 先同步設定內部捲動容器位置（避免與 window.scrollIntoView 兩個 smooth 動畫互相取消）
+      const headerH = scrollEl.querySelector(".slot-row-header")?.offsetHeight || 36;
+      const scrollRect = scrollEl.getBoundingClientRect();
+      const targetEl = matchedRects[0] || row;
+      const targetRect = targetEl.getBoundingClientRect();
+      const extraOffset = matchedRects[0] ? Math.round(scrollEl.clientHeight * 0.25) : (headerH + 8);
+      const targetTop = targetRect.top - scrollRect.top + scrollEl.scrollTop - extraOffset;
+      scrollEl.scrollTop = Math.max(0, targetTop);
 
-      scrollToTarget("smooth");
-      setTimeout(() => scrollToTarget("instant"), 280);
+      if (!splitModeActive) {{
+        browser.scrollIntoView({{ behavior: "smooth", block: "start" }});
+      }}
+
       row.classList.add("slot-row-active");
       setTimeout(() => row.classList.remove("slot-row-active"), 1800);
     }}
@@ -1057,18 +1104,30 @@ def generate_html_report(
       if (e.key === "Escape") closeLightbox();
     }});
 
-    window.addEventListener("load", () => {{
-      applyAllFilters();
+    function initAllBoxes() {{
       document.querySelectorAll(".diff-img-wrap img").forEach((img) => {{
+        const wrap = img.closest(".diff-img-wrap");
+        if (!wrap || !wrap.id.startsWith("wrap-")) return;
+        const parts = wrap.id.split("-");
+        const side = parts[1], slotNo = parts[2];
         if (img.complete && img.naturalWidth) {{
-          const wrap = img.closest(".diff-img-wrap");
-          if (wrap && wrap.id.startsWith("wrap-")) {{
-            const parts = wrap.id.split("-");
-            drawBoxes(parts[1], parts[2]);
-          }}
+          drawBoxes(side, slotNo);
+        }} else {{
+          img.addEventListener("load", () => drawBoxes(side, slotNo), {{ once: true }});
         }}
       }});
-    }});
+    }}
+
+    applyAllFilters();
+    initAllBoxes();
+    window.addEventListener("load", initAllBoxes);
+
+    const scrollToTopBtn = document.getElementById("scrollToTopBtn");
+    if (scrollToTopBtn) {{
+      window.addEventListener("scroll", () => {{
+        scrollToTopBtn.classList.toggle("show", window.scrollY > 300);
+      }});
+    }}
   </script>
 </body>
 </html>"""
